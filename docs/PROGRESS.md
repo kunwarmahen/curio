@@ -1050,6 +1050,16 @@ ReAct left and nothing said why.
   core), 3.5 min with repeats and checklist; CS329Z 3 hours, 46 parts, 10 of 11
   checklist points in the playlist. The page shows 16 badges; no errors and no
   sideways scroll at 1280 and 390 px.
+- Checked on the live app: "Deep learning from the math up" at 1 hour rated its 442
+  sections and built in 6.5 min: 21 parts (16 spine, 5 core), 65 min, no warnings,
+  the same picks as on the copy. 2 of 12 checklist points are in the playlist. The
+  page shows 16 badges and the fit notes, with no errors at 1280 and 390 px. The
+  editor leaves 125 of 567 sections unlabelled: those the picker never considers
+  (mostly under 2 minutes) aren't rated.
+- "Build AI agents" at 3 hours on the live app: 4.5 min, 46 parts (15 spine, 30 core,
+  1 supporting), 192 min, no warnings. 11 of its 12 lectures get time (RAG 15 min,
+  Terminal-Bench 18 min); 10 of 12 checklist points are in the playlist. 15 badges, no
+  errors at 1280 and 390 px.
 
 ### Known gaps / next steps
 - A curriculum's spine is one model call: run again it changed a little (RAG's two
@@ -1057,7 +1067,7 @@ ReAct left and nothing said why.
   playlist has no RAG now. At 1 hour, spine sections over about 5 minutes lose to
   shorter ones (backprop intuition, 5.9 min; self-attention, 9.4 min).
 - The deep-learning checklist is written for the goal but its pitfalls still sit in
-  the long coding lectures: 1 of 12 points is in the 1-hour playlist.
+  the long coding lectures: 1–2 of 12 points are in the 1-hour playlist.
 - The share and swap rule are now swept over two libraries, but both are the same
   sources (CS329Z, Karpathy, 3Blue1Brown) for two goals; a curriculum of unrelated
   courses with many outside needs is still untried.
