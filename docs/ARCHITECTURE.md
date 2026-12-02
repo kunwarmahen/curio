@@ -817,9 +817,14 @@ so one analyzed for another goal isn't queued again).
   in, before the top sections and the knapsack: all spine sections score 100, and by
   the top sections' shortest-first ties and the knapsack's √minutes the long ones lost
   at 1 hour (backprop intuition 5.9 min, self-attention 9.4). The model, asked to list
-  ideas by importance, listed them in learning order; a must flag works. The ideas'
-  order is saved with the ratings (`spine`); a save without it re-runs only the spine
-  call, and `SPINE_VERSION` in the plan key builds old plans again. For the selection a section
+  ideas by importance, listed them in learning order; a must flag works. Then a second
+  look (`SpineFillOut`, only when needed): lectures with core sections and no idea are
+  shown with the spine, and the model may add up to `SPINE_FILL_MAX` (6) ideas from
+  them, must ones joining the must group; a failed call keeps the first answer. Each
+  wording of the first call left a different lecture out. The ideas' order is saved
+  with the ratings (`spine`, `spine_version`); a save from another `SPINE_VERSION`
+  re-runs only the spine calls, and the version in the plan key builds old plans
+  again. For the selection a section
   scores `GOAL_SHARE` (0.5) of its fit's points (core 80, supporting 55, aside 20) plus
   half its video's score; a spine section scores 100 flat, as a video's own ranking
   favoured one source's spine (3Blue1Brown's gradient descent at 73 lost to Karpathy's

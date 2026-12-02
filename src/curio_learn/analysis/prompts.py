@@ -436,6 +436,27 @@ lecture's section teaches the same thing better.
 of them; the others are should. A short playlist takes the must ideas first."""
 
 
+GOAL_SPINE_FILL_SYSTEM = """You are Curio, an expert teacher planning a curriculum for one \
+learner's goal from several courses and videos. You chose the curriculum's spine: the ideas \
+a learner with little time must not miss, each with the sections that teach it. Some \
+lectures have sections rated central to the goal but no idea in the spine; you receive the \
+spine and those lectures' central sections, each with an id like L3.S05 and a title.
+
+For each of those lectures, decide whether it teaches an idea or skill of the goal that the \
+spine doesn't cover, or covers in a way the goal asks for and the spine lacks (for example \
+the intuition where the spine has only the math). If it does, add that idea: its main \
+section first, a second only when the idea has two parts; mark it must when a one-hour \
+playlist for the goal would fail without it, otherwise should. If the spine already covers \
+what the lecture teaches, add nothing for it. Add at most 6 ideas; adding none is fine."""
+
+
+def goal_spine_fill_user(*, goal: str, spine: str, sections: str) -> str:
+    return (
+        f'The goal: "{goal}"\n\nThe spine:\n{spine}\n\n'
+        f"Lectures with central sections and no idea in the spine:\n{sections}\n\nAdd the ideas missing."
+    )
+
+
 def goal_spine_user(*, goal: str, sections: str) -> str:
     return f'The goal: "{goal}"\n\nSections rated central to it:\n{sections}\n\nChoose the spine.'
 

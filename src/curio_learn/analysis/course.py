@@ -91,6 +91,7 @@ FIT_POINTS: dict[str, float] = {"spine": 100.0, "core": 80.0, "supporting": 55.0
 FIT_ORDER = ("spine", "core", "supporting", "aside")
 GOAL_SHARE = 0.5
 FIT_BATCH = 100  # sections a call
+SPINE_FILL_MAX = 6  # ideas the spine's second look may add
 
 
 class PairVerdictOut(BaseModel):
@@ -122,6 +123,10 @@ class SpineIdeaOut(BaseModel):
 
 class GoalSpineOut(BaseModel):
     ideas: list[SpineIdeaOut] = Field(json_schema_extra={"maxItems": 20})
+
+
+class SpineFillOut(BaseModel):
+    ideas: list[SpineIdeaOut] = Field(json_schema_extra={"maxItems": SPINE_FILL_MAX})
 
 
 class ChecklistPointOut(BaseModel):
@@ -482,36 +487,88 @@ def goal_spine(
     model chose to teach it, its main section first (only real keys, each once; an idea
     left with none is dropped). Asked to list the ideas by importance, the model listed
     them in learning order (deep learning: attention last, so out at 1 hour); a must flag
-    per idea is asked instead, and the must ideas come first, each group in its order."""
+    per idea is asked instead, and the must ideas come first, each group in its order.
+
+    Then a second look: lectures with core sections and no idea are shown with the spine,
+    and the model may add up to `SPINE_FILL_MAX` ideas from them. Each wording of the
+    first call left a different lecture out (RAG from CS329Z with one, 3Blue1Brown's
+    backprop intuition from deep learning with the other). A failed second look keeps
+    the first answer."""
+    out = generate_structured(
+        provider,
+        GoalSpineOut,
+        model=model,
+        system=prompts.GOAL_SPINE_SYSTEM,
+        user=prompts.goal_spine_user(goal=goal, sections=_by_lecture(items)),
+        shared_prefix=shared,
+        max_tokens=2000,  # 1200 cut a 17-idea answer off once
+        retries=retries,
+        task="course[goal spine]",
+        temperature=PAIR_TEMPERATURE,
+    )
+    known, used = {it.key for it in items}, set()
+    ideas = _spine_ideas(out.ideas, known, used)
+    by_key = {it.key: it for it in items}
+    covered = {by_key[k].lecture.position for _, keys in ideas for k in keys}
+    left = [it for it in items if it.lecture.position not in covered]
+    if ideas and left:
+        spine = "\n".join(
+            f"- {name}: " + "; ".join(f"{k} {by_key[k].section.title}" for k in keys)
+            for name, keys in _named(out.ideas, ideas)
+        )
+        try:
+            more = generate_structured(
+                provider,
+                SpineFillOut,
+                model=model,
+                system=prompts.GOAL_SPINE_FILL_SYSTEM,
+                user=prompts.goal_spine_fill_user(goal=goal, spine=spine, sections=_by_lecture(left)),
+                shared_prefix=shared,
+                max_tokens=800,
+                retries=retries,
+                task="course[goal spine, second look]",
+                temperature=PAIR_TEMPERATURE,
+            )
+            allowed = {it.key for it in left}
+            ideas += _spine_ideas(more.ideas[:SPINE_FILL_MAX], allowed, used)
+        except LLMError as exc:
+            log.warning("The spine's second look failed (%s); keeping the first answer", exc)
+    ideas.sort(key=lambda m: not m[0])  # must first; stable: the first answer's before the added
+    return [keys for _, keys in ideas]
+
+
+def _by_lecture(items: list[Item]) -> str:
     lines, last = [], None
     for it in items:
         if it.lecture is not last:
             lines.append(f"## {it.lecture.name}: {it.lecture.analysis.video.title}")
             last = it.lecture
         lines.append(f"{it.key} {it.section.title}")
-    out = generate_structured(
-        provider,
-        GoalSpineOut,
-        model=model,
-        system=prompts.GOAL_SPINE_SYSTEM,
-        user=prompts.goal_spine_user(goal=goal, sections="\n".join(lines)),
-        shared_prefix=shared,
-        max_tokens=1200,
-        retries=retries,
-        task="course[goal spine]",
-        temperature=PAIR_TEMPERATURE,
-    )
-    known, used = {it.key for it in items}, set()
+    return "\n".join(lines)
+
+
+def _spine_ideas(out: list[SpineIdeaOut], known: set[str], used: set[str]) -> list[tuple[bool, list[str]]]:
+    """(must, keys) per idea, in the model's order: only `known` keys, none in `used`
+    (which it extends); an idea left with none is dropped."""
     ideas = []
-    for idea in sorted(out.ideas, key=lambda i: not i.must):
+    for idea in out:
         keys = []
         for k in (k.strip().upper().replace(" ", "") for k in idea.sections):
             if k in known and k not in used:
                 used.add(k)
                 keys.append(k)
         if keys:
-            ideas.append(keys)
+            ideas.append((idea.must, keys))
     return ideas
+
+
+def _named(out: list[SpineIdeaOut], ideas: list[tuple[bool, list[str]]]) -> list[tuple[str, list[str]]]:
+    """Each kept idea's name from the model's answer (matched by its first key)."""
+    names = {}
+    for idea in out:
+        for k in idea.sections:
+            names.setdefault(k.strip().upper().replace(" ", ""), idea.idea)
+    return [(names.get(keys[0], ""), keys) for _, keys in ideas]
 
 
 def _left_in(items: list[Item], it: Item) -> int:

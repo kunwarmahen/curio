@@ -35,6 +35,7 @@ class FakeLLM:
         self.temperatures: dict[str, float | None] = {}
         self.fits: dict[str, str] = {}  # goal fit by section key ("L2.S01"); others: supporting
         self.spine: list[dict] = []  # GoalSpineOut's ideas, when a test sets them
+        self.spine_fill: list[dict] = []  # SpineFillOut's ideas (the second look)
 
     def schema_for(self, model_cls: type[BaseModel]) -> dict:
         return {"_model": model_cls.__name__}
@@ -231,6 +232,8 @@ class FakeLLM:
                 {"idea": "first", "must": False, "sections": keys[:1]},
             ]
             return json.dumps({"ideas": self.spine or ideas})
+        if name == "SpineFillOut":
+            return json.dumps({"ideas": self.spine_fill})
         if name == "ChecklistOut":
             import re
 

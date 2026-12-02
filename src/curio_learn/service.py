@@ -83,9 +83,9 @@ STUDY_VERSION = 3
 COURSE_VERSION = 2
 # Bump when rating a curriculum's sections for its goal changes: saved ratings are dropped.
 GOAL_FIT_VERSION = 1
-# The spine's ideas ranked, and taken in that order (a plan built before is built again;
-# the ratings are kept).
-SPINE_VERSION = 2
+# Bump when choosing a curriculum's spine changes: a saved spine is chosen again (the
+# ratings are kept) and plans built before are built again.
+SPINE_VERSION = 3
 GOAL_FIT_KEY = "goal_fit:"  # a setting per curriculum
 # Course playlist lengths offered, in minutes; the default is about 15 minutes a lecture.
 COURSE_MINUTES = (60, 90, 120, 180, 240, 360)
@@ -1383,8 +1383,11 @@ class CurioService:
 
     def goal_spine(self, course_id: str) -> list[list[str]]:
         """The saved spine of a curriculum's goal: its ideas, most important first, each
-        its sections ("video id:section id"). Empty when saved before ideas were ranked."""
-        return [list(idea) for idea in self._saved_goal_fits(course_id).get("spine", [])]
+        its sections ("video id:section id"). Empty when chosen by an older `SPINE_VERSION`."""
+        saved = self._saved_goal_fits(course_id)
+        if saved.get("spine_version") != SPINE_VERSION:
+            return []
+        return [list(idea) for idea in saved.get("spine", [])]
 
     def _saved_goal_fits(self, course_id: str) -> dict:
         cur = self.repo.get_curriculum(course_id)
@@ -1400,7 +1403,8 @@ class CurioService:
         cur = self.repo.get_curriculum(course_id)
         if cur:
             self.repo.set_setting(
-                GOAL_FIT_KEY + course_id, {"key": self._goal_fit_key(cur["goal"]), "fits": fits, "spine": spine}
+                GOAL_FIT_KEY + course_id,
+                {"key": self._goal_fit_key(cur["goal"]), "fits": fits, "spine": spine, "spine_version": SPINE_VERSION},
             )
 
     def course_llm_key(self) -> str:

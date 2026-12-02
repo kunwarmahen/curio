@@ -1088,13 +1088,33 @@ ReAct left and nothing said why.
 - Saved ratings from before have no idea order: the next build asks only the spine
   again (about 6 s) and builds the plan again (`SPINE_VERSION`).
 
+### The spine gets a second look at lectures it left out (2026-12-02)
+- After the spine call, lectures with core sections and no idea go to one more call
+  with the spine so far; it may add up to 6 ideas from them (5.7 s on deep learning;
+  CS329Z's first answer covered every lecture, so no call). Saved spines carry
+  `SPINE_VERSION` (3), so the live curricula choose theirs again on the next build.
+- Spine calls alone on the copy, both wordings of the first call: with the one kept,
+  deep learning's spine went from 14 lectures to 20 (L19, L22, L23, L24, L29, L38
+  added); with the per-lecture rule removed, CS329Z's second look brought back RAG and
+  optimisation (L5, L11). Neither wording's second look took 3Blue1Brown's backprop
+  walkthrough: from L19 it took "Stochastic Gradient Descent and Mini-batching",
+  though the prompt's example is the intuition where the spine has only the math.
+- Real builds on the copy: deep learning at 1 hour, 20 parts, 15 lectures (14 before):
+  L19 (SGD, 1.9 min) and L29 (the output layer, train/val splits) in, 3Blue1Brown's
+  attention (L23, 1.6 min) out, self-attention still in; 0 of 12 checklist points in
+  the playlist. 3 hours: 21 lectures, 6 of 12 points. CS329Z: 11 lectures at 1 and 3
+  hours as before; 6 of 12 and 10 of 12 points.
+- A first spine call hit the 1200-token cap on CS329Z (17 ideas) and was retried; the
+  cap is now 2000.
+
 ### Known gaps / next steps
-- The spine is one call and its wording moves what it leaves out: one wording dropped
-  RAG from CS329Z, the one kept drops 3Blue1Brown's backprop intuition from deep
-  learning. A check after the call (a lecture with core sections and no idea, or an
-  idea the goal names with no section) would catch either; not tried.
+- The spine's checks are by lecture: a lecture counts as covered by any of its
+  sections, so CS329Z with one wording kept CodeAct and dropped ReAct from the same
+  lecture, and deep learning has SGD where the backprop walkthrough was wanted.
+  Checking the goal's named ideas (the goal text against the ideas' names) would be the
+  next step; the model's choice inside a lecture is still its own.
 - The deep-learning checklist is written for the goal but its pitfalls still sit in
-  the long coding lectures: 2 of 12 points are in the 1-hour playlist.
+  the long coding lectures: 0–2 of 12 points are in the 1-hour playlist.
 - The share and swap rule are now swept over two libraries, but both are the same
   sources (CS329Z, Karpathy, 3Blue1Brown) for two goals; a curriculum of unrelated
   courses with many outside needs is still untried.

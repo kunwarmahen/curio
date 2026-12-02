@@ -358,9 +358,9 @@ def test_a_curriculum_picks_for_its_goal_and_saves_the_ratings(service):
     assert service.goal_fits(cid)  # saved, by video and section
     spine = service.goal_spine(cid)
     assert len(spine) == 1 and len(spine[0]) == 1 and ":" in spine[0][0]  # the bogus idea dropped
-    # Saved before the ideas were ranked: only the spine is chosen again.
+    # Chosen by an older version: only the spine is chosen again.
     old = service.repo.get_setting("goal_fit:" + cid)
-    service.repo.set_setting("goal_fit:" + cid, {k: v for k, v in old.items() if k != "spine"})
+    service.repo.set_setting("goal_fit:" + cid, old | {"spine_version": 2})
     fake.calls.clear()
     service.course_plan(cid, minutes=12, force=True)
     assert "GoalSpineOut" in fake.calls and "GoalFitsOut" not in fake.calls
@@ -411,3 +411,40 @@ def test_goal_score_and_batches_keep_a_lecture_together():
     assert missing == 0 and fits["L2.S01"] == "core" and fits["L1.S00"] == "supporting"
     batches = [p.rsplit("Rate each of: ", 1)[1] for p in fake.prompts]
     assert batches == ["L1.S00, L1.S01, L1.S02.", "L2.S00, L2.S01, L2.S02."]  # lecture 2 didn't fit in the first
+
+
+def test_a_lecture_the_spine_left_out_gets_a_second_look(service):
+    course_id, a, b, c = _library(service)
+    sources = [CurriculumSource(kind="course", id=course_id), CurriculumSource(kind="video", id=c)]
+    cid = service.create_curriculum("Build agents", sources)
+    fake = service.llm
+    service.course_plan(cid, minutes=10)  # to learn the section keys
+    choices = [ch for ch in service.course_playlist_sections(cid) if ch.importance.value != "skip"]
+    by_lec: dict[int, list[str]] = {}
+    for ch in choices:
+        by_lec.setdefault(ch.lecture, []).append(f"L{ch.lecture}.{ch.section_id}")
+    one, two, three = (by_lec[n] for n in sorted(by_lec)[:3])
+    fake.fits = {k: "core" for k in [*one[:2], *two[:1], *three[:1]]}
+    fake.spine = [{"idea": "from one", "must": False, "sections": one[:1]}]
+    # Lectures two and three had no idea: the second look adds one must idea from two,
+    # and one naming a section it wasn't shown (lecture one's), which is dropped.
+    fake.spine_fill = [
+        {"idea": "from two", "must": True, "sections": two[:1]},
+        {"idea": "not shown", "must": True, "sections": one[1:2]},
+    ]
+    service.repo.delete_setting("goal_fit:" + cid)
+    fake.calls.clear()
+    fake.prompts.clear()
+    service.course_plan(cid, minutes=10, force=True)
+    assert "SpineFillOut" in fake.calls
+    look = fake.prompts[fake.calls.index("SpineFillOut")]
+    assert "from one: " + one[0] in look and two[0] in look and three[0] in look and one[1] not in look
+    spine = service.goal_spine(cid)
+    assert len(spine) == 2 and spine[0][0].endswith(two[0].split(".")[1])  # the must idea first
+    # Every lecture with a core section covered: no second look.
+    fake.fits = {k: "core" for k in one[:2]}
+    fake.spine_fill = []
+    service.repo.delete_setting("goal_fit:" + cid)
+    fake.calls.clear()
+    service.course_plan(cid, minutes=12, force=True)
+    assert "GoalSpineOut" in fake.calls and "SpineFillOut" not in fake.calls
