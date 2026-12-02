@@ -356,6 +356,15 @@ def test_a_curriculum_picks_for_its_goal_and_saves_the_ratings(service):
     service.course_plan(cid, minutes=12, force=True)
     assert "GoalSpineOut" not in fake.calls and "GoalFitsOut" not in fake.calls  # both saved
     assert service.goal_fits(cid)  # saved, by video and section
+    spine = service.goal_spine(cid)
+    assert len(spine) == 1 and len(spine[0]) == 1 and ":" in spine[0][0]  # the bogus idea dropped
+    # Saved before the ideas were ranked: only the spine is chosen again.
+    old = service.repo.get_setting("goal_fit:" + cid)
+    service.repo.set_setting("goal_fit:" + cid, {k: v for k, v in old.items() if k != "spine"})
+    fake.calls.clear()
+    service.course_plan(cid, minutes=12, force=True)
+    assert "GoalSpineOut" in fake.calls and "GoalFitsOut" not in fake.calls
+    assert service.goal_spine(cid) == spine
     service.delete_course(cid)
     assert service.repo.get_setting("goal_fit:" + cid) is None
 

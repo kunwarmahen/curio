@@ -83,6 +83,9 @@ STUDY_VERSION = 3
 COURSE_VERSION = 2
 # Bump when rating a curriculum's sections for its goal changes: saved ratings are dropped.
 GOAL_FIT_VERSION = 1
+# The spine's ideas ranked, and taken in that order (a plan built before is built again;
+# the ratings are kept).
+SPINE_VERSION = 2
 GOAL_FIT_KEY = "goal_fit:"  # a setting per curriculum
 # Course playlist lengths offered, in minutes; the default is about 15 minutes a lecture.
 COURSE_MINUTES = (60, 90, 120, 180, 240, 360)
@@ -1374,21 +1377,31 @@ class CurioService:
         return self.repo.delete_course(course_id)
 
     def goal_fits(self, course_id: str) -> dict[str, str]:
-        """A curriculum's saved ratings for its goal ("video id:section id" to core,
+        """A curriculum's saved ratings for its goal ("video id:section id" to spine, core,
         supporting or aside), if they were made for its goal now, by the course model."""
+        return dict(self._saved_goal_fits(course_id).get("fits", {}))
+
+    def goal_spine(self, course_id: str) -> list[list[str]]:
+        """The saved spine of a curriculum's goal: its ideas, most important first, each
+        its sections ("video id:section id"). Empty when saved before ideas were ranked."""
+        return [list(idea) for idea in self._saved_goal_fits(course_id).get("spine", [])]
+
+    def _saved_goal_fits(self, course_id: str) -> dict:
         cur = self.repo.get_curriculum(course_id)
         saved = self.repo.get_setting(GOAL_FIT_KEY + course_id)
         if not cur or not saved or saved.get("key") != self._goal_fit_key(cur["goal"]):
             return {}
-        return dict(saved.get("fits", {}))
+        return saved
 
     def _goal_fit_key(self, goal: str) -> str:
         return f"{self.course_llm_key()}|g{GOAL_FIT_VERSION}|{goal.strip()}"
 
-    def _save_goal_fits(self, course_id: str, fits: dict[str, str]) -> None:
+    def _save_goal_fits(self, course_id: str, fits: dict[str, str], spine: list[list[str]]) -> None:
         cur = self.repo.get_curriculum(course_id)
         if cur:
-            self.repo.set_setting(GOAL_FIT_KEY + course_id, {"key": self._goal_fit_key(cur["goal"]), "fits": fits})
+            self.repo.set_setting(
+                GOAL_FIT_KEY + course_id, {"key": self._goal_fit_key(cur["goal"]), "fits": fits, "spine": spine}
+            )
 
     def course_llm_key(self) -> str:
         return f"{self.llm.name}:{self.settings.model_for('course')}:c{COURSE_VERSION}"
@@ -1419,7 +1432,8 @@ class CurioService:
         if cur is not None:
             key += f"|order:{cur['order']}"
             if cur["goal"].strip():  # picked for the goal: a new goal, or the rating changing, builds again
-                key += f"|goal{GOAL_FIT_VERSION}:" + hashlib.sha256(cur["goal"].strip().encode()).hexdigest()[:12]
+                digest = hashlib.sha256(cur["goal"].strip().encode()).hexdigest()[:12]
+                key += f"|goal{GOAL_FIT_VERSION}.{SPINE_VERSION}:{digest}"
         pins = self.repo.course_pins(course_id)
         if pins:  # pinning changes the playlist: build it again
             key += "|pins:" + hashlib.sha256(",".join(pins).encode()).hexdigest()[:12]
@@ -1488,7 +1502,8 @@ class CurioService:
                 similar=self._phrase_matcher(self._lecture_sources(pending.course_id, lectures)) if cur else None,
                 goal=cur["goal"] if cur else "",
                 known_fits=self.goal_fits(pending.course_id),
-                on_fits=lambda fits: self._save_goal_fits(pending.course_id, fits),
+                known_spine=self.goal_spine(pending.course_id),
+                on_fits=lambda fits, spine: self._save_goal_fits(pending.course_id, fits, spine),
             )
             plan.created_at = pending.created_at
             self.repo.save_course_plan(plan)

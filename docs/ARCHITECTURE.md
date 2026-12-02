@@ -809,7 +809,17 @@ so one analyzed for another goal isn't queued again).
   section for it, core / supporting / aside, in even batches of at most 100 (whole
   lectures together; every call sees all lecture titles; a lecture rated alone came
   back all aside). One more call gets the titles of the core sections and chooses the
-  **spine**, 12–25 of them, one per idea the goal names. For the selection a section
+  **spine**: 10–18 ideas, each with its main section (and a second when the idea has
+  two parts), at least one per lecture listed unless another teaches it better, each
+  marked must or should; must ideas come first. The selection (`select_sections`'
+  `first`) takes each idea's main section in that order while they fit in
+  `spine_share` (0.7) of the playlist, then second sections only if every main one got
+  in, before the top sections and the knapsack: all spine sections score 100, and by
+  the top sections' shortest-first ties and the knapsack's √minutes the long ones lost
+  at 1 hour (backprop intuition 5.9 min, self-attention 9.4). The model, asked to list
+  ideas by importance, listed them in learning order; a must flag works. The ideas'
+  order is saved with the ratings (`spine`); a save without it re-runs only the spine
+  call, and `SPINE_VERSION` in the plan key builds old plans again. For the selection a section
   scores `GOAL_SHARE` (0.5) of its fit's points (core 80, supporting 55, aside 20) plus
   half its video's score; a spine section scores 100 flat, as a video's own ranking
   favoured one source's spine (3Blue1Brown's gradient descent at 73 lost to Karpathy's

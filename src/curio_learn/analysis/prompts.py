@@ -423,13 +423,17 @@ GOAL_SPINE_SYSTEM = """You are Curio, an expert teacher planning a curriculum fo
 learner's goal from several courses and videos. You receive the goal and the sections rated \
 central to it, by lecture, each with an id like L3.S05 and a title.
 
-Choose the curriculum's spine: the sections a learner with little time must not miss.
-- Cover every idea or skill the goal names, and the steps between them.
-- For each idea, choose the one section that teaches it most directly; take a second only \
-when the idea has two parts the goal asks for (for example the intuition and the math, or \
-the idea and building it in code).
-- Spread over the sources that teach the goal; don't take a source's every section.
-- Choose 12 to 25 sections, in the order a learner should meet them."""
+Choose the curriculum's spine: the ideas a learner with little time must not miss, and the \
+sections that teach them.
+- Cover every idea or skill the goal names, and the steps between them: 10 to 18 ideas.
+- For each idea, list first the one section that teaches it most directly, whatever its \
+length; add a second only when the idea has two parts the goal asks for (for example the \
+intuition and the math, or the idea and building it in code).
+- Spread over the sources that teach the goal; don't take a source's every section. Each \
+lecture listed teaches part of the goal: give each at least one idea, unless another \
+lecture's section teaches the same thing better.
+- Mark an idea must when a one-hour playlist for the goal would fail without it, about half \
+of them; the others are should. A short playlist takes the must ideas first."""
 
 
 def goal_spine_user(*, goal: str, sections: str) -> str:

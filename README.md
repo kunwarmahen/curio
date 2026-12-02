@@ -279,9 +279,10 @@ need it.
 The playlist is picked for the curriculum's goal, not only by how good each section is
 in its own video. On the first build Curio rates every section against the goal
 (central, supporting or off the goal's path) and then chooses the **key sections**:
-the clearest one for each idea the goal names, in the order you should meet them.
-Those go in first, then the central ones; sections off the goal's path only fill time
-that's left. A 1-hour "deep learning from the math up" playlist then has vectors,
+the clearest one for each idea the goal names, with the ideas it can't do without
+first. Those go in first, whatever their length, and a short playlist drops the last
+ideas rather than the long sections; then the central ones; sections off the goal's
+path only fill time that's left. A 1-hour "deep learning from the math up" playlist then has vectors,
 matrices, gradient descent, the chain rule, micrograd and attention instead of
 Cramer's rule and PyTorch internals. The rating takes a few minutes with a local
 model on a 40-lecture curriculum, once: building again at another length reuses it,

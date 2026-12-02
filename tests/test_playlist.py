@@ -326,3 +326,42 @@ def test_a_foundation_of_a_top_section_wins_a_near_tie():
     # next to it. S02 is worth a little more on its own; S00 is what S01 builds on.
     secs = [scored(0, 90, dur=180), scored(1, 100, dur=300, builds_on=["S00"]), scored(2, 91, dur=180)]
     assert select_sections(secs, 573, PlaylistConfig()) == {"S00", "S01"}
+
+
+def test_a_spine_goes_in_by_its_ideas_order_not_by_length():
+    # Deep learning at 1 hour: every spine section scores 100, so the top sections'
+    # shortest-first ties left out self-attention (9.4 min) for short ones.
+    attention = scored(0, 100, dur=560)
+    head = scored(1, 100, dur=130)  # attention's second part
+    short = [scored(i, 100, dur=120) for i in range(2, 20)]
+    sections = [attention, head, *short]
+    assert "S00" not in select_sections(sections, budget_s=20 * 60, config=CFG)
+    first = [["S00", "S01"], *[[s.section.id] for s in short]]
+    chosen = select_sections(sections, budget_s=20 * 60, config=CFG, first=first)
+    assert "S00" in chosen
+    # A repeat of a spine pick stays out.
+    excludes = {"S00": {"S04"}, "S04": {"S00"}}
+    chosen = select_sections(sections, budget_s=20 * 60, config=CFG, first=[["S00"], ["S04", "S05"]], excludes=excludes)
+    assert "S00" in chosen and "S04" not in chosen
+
+
+def test_a_short_playlist_keeps_the_spine_ideas_ranked_first():
+    ideas = [scored(i, 100, dur=300) for i in range(6)]  # 5 min each
+    ranked = [["S05"], ["S04"], ["S03"], ["S02"], ["S01"], ["S00"]]
+    chosen = select_sections(ideas, budget_s=20 * 60, config=CFG, first=ranked)
+    # 70% of the 22-minute limit holds three; the knapsack adds one of the rest.
+    assert {"S05", "S04", "S03"} <= chosen and len(chosen) == 4
+
+
+def test_a_spine_takes_second_sections_only_once_every_main_one_is_in():
+    long_main = scored(0, 100, dur=600)  # 10 min: doesn't fit next to the others
+    mains = [scored(i, 100, dur=240) for i in (1, 2, 3)]
+    second = scored(4, 100, dur=60)
+    rest = [scored(i, 60, dur=300) for i in range(5, 12)]
+    first = [["S01", "S04"], ["S02"], ["S03"], ["S00"]]
+    sections = [long_main, *mains, second, *rest]
+    chosen = select_sections(sections, budget_s=20 * 60, config=CFG, first=first)
+    assert {"S01", "S02", "S03"} <= chosen and "S00" not in chosen
+    # With room for every main one, the second goes in by the spine.
+    roomy = PlaylistConfig(merge_gap_s=CFG.merge_gap_s, top_score=101, spine_share=1.0)
+    assert {"S00", "S01", "S02", "S03", "S04"} <= select_sections(sections, budget_s=30 * 60, config=roomy, first=first)

@@ -83,7 +83,9 @@ PAIR_TEMPERATURE = 0.0
 # section's score for the selection is then `GOAL_SHARE` of its fit's points and the
 # rest its own video's score, which ranks it only within that video.
 # "spine": the core sections chosen as the clearest teaching of each idea the goal names
-# (`goal_spine`), so each idea gets in before more of one source's core does.
+# (`goal_spine`), so each idea gets in before more of one source's core does. The ideas
+# come most important first, and the selection takes each one's first section in that
+# order, within `PlaylistConfig.spine_share` of the playlist (`select_sections`' `first`).
 GoalFit = Literal["core", "supporting", "aside"]
 FIT_POINTS: dict[str, float] = {"spine": 100.0, "core": 80.0, "supporting": 55.0, "aside": 20.0}
 FIT_ORDER = ("spine", "core", "supporting", "aside")
@@ -111,9 +113,15 @@ class GoalFitsOut(BaseModel):
     ratings: list[GoalFitOut]
 
 
-class GoalSpineOut(BaseModel):
+class SpineIdeaOut(BaseModel):
+    idea: str
+    must: bool  # a short playlist can't do without it
     # Capped in the schema only, as the checklist.
-    spine: list[str] = Field(json_schema_extra={"maxItems": 30})
+    sections: list[str] = Field(json_schema_extra={"maxItems": 3})
+
+
+class GoalSpineOut(BaseModel):
+    ideas: list[SpineIdeaOut] = Field(json_schema_extra={"maxItems": 20})
 
 
 class ChecklistPointOut(BaseModel):
@@ -469,9 +477,12 @@ def goal_spine(
     model: str,
     shared: str,
     retries: int,
-) -> list[str]:
-    """The keys of the core `items` the model chose as the goal's spine, in its order
-    (only real ones, each once)."""
+) -> list[list[str]]:
+    """The goal's ideas, most important first, each as the keys of the core `items` the
+    model chose to teach it, its main section first (only real keys, each once; an idea
+    left with none is dropped). Asked to list the ideas by importance, the model listed
+    them in learning order (deep learning: attention last, so out at 1 hour); a must flag
+    per idea is asked instead, and the must ideas come first, each group in its order."""
     lines, last = [], None
     for it in items:
         if it.lecture is not last:
@@ -485,14 +496,22 @@ def goal_spine(
         system=prompts.GOAL_SPINE_SYSTEM,
         user=prompts.goal_spine_user(goal=goal, sections="\n".join(lines)),
         shared_prefix=shared,
-        max_tokens=600,
+        max_tokens=1200,
         retries=retries,
         task="course[goal spine]",
         temperature=PAIR_TEMPERATURE,
     )
-    known = {it.key for it in items}
-    keys = [k.strip().upper().replace(" ", "") for k in out.spine]
-    return list(dict.fromkeys(k for k in keys if k in known))
+    known, used = {it.key for it in items}, set()
+    ideas = []
+    for idea in sorted(out.ideas, key=lambda i: not i.must):
+        keys = []
+        for k in (k.strip().upper().replace(" ", "") for k in idea.sections):
+            if k in known and k not in used:
+                used.add(k)
+                keys.append(k)
+        if keys:
+            ideas.append(keys)
+    return ideas
 
 
 def _left_in(items: list[Item], it: Item) -> int:
@@ -699,7 +718,8 @@ def build_course_plan(
     similar: Similar | None = None,
     goal: str = "",
     known_fits: dict[str, str] | None = None,
-    on_fits: Callable[[dict[str, str]], None] = lambda _: None,
+    known_spine: list[list[str]] | None = None,
+    on_fits: Callable[[dict[str, str], list[list[str]]], None] = lambda _f, _s: None,
     goal_share: float = GOAL_SHARE,
 ) -> CoursePlan:
     """`pinned` and `watched` are (analysis id, section id): pinned sections are always in
@@ -707,7 +727,9 @@ def build_course_plan(
 
     A curriculum's `goal`: every section is rated for it (`known_fits`, saved by
     `fit_key`, are reused; `on_fits` gets them all after new ones are rated) and scored
-    by `goal_score` for the selection and the checklist."""
+    by `goal_score` for the selection and the checklist. Its spine (`known_spine`, the
+    ideas most important first, by `fit_key`) is chosen again when a section is newly
+    rated; `on_fits` gets it too."""
     started = time.monotonic()
     warnings: list[str] = []
     lectures = sorted(lectures, key=lambda lec: lec.position)
@@ -739,8 +761,11 @@ def build_course_plan(
 
     # 3b. A curriculum: how well each section fits its goal.
     fits: dict[str, str] = {}
+    spine: list[list[str]] = []
     if goal.strip() and items:
         saved = known_fits or {}
+        by_fit_key = {fit_key(it): it.key for it in items}
+        spine = [ks for idea in known_spine or [] if (ks := [by_fit_key[k] for k in idea if k in by_fit_key])]
         fits = {it.key: saved[fit_key(it)] for it in items if fit_key(it) in saved}
         todo = [it for it in items if it.key not in fits]
         if todo:
@@ -760,21 +785,27 @@ def build_course_plan(
             elif missing:
                 warnings.append(f"{missing} section(s) weren't rated for the goal; they count as supporting.")
         changed = bool(todo and fits)
-        # The spine is chosen again whenever a section is newly rated (a lecture added).
-        if fits and (changed or "spine" not in fits.values()):
+        # The spine is chosen again whenever a section is newly rated (a lecture added),
+        # or when none was saved with its ideas' order (saved before it had one).
+        if fits and (changed or not spine):
             fits = {k: "core" if f == "spine" else f for k, f in fits.items()}
+            spine = []
             core = [it for it in items if fits.get(it.key) == "core"]
             if core:
                 progress("Choosing the sections each idea of the goal needs")
                 try:
-                    for k in goal_spine(provider, core, goal=goal.strip(), model=model, shared=shared, retries=retries):
+                    spine = goal_spine(provider, core, goal=goal.strip(), model=model, shared=shared, retries=retries)
+                    for k in (k for idea in spine for k in idea):
                         fits[k] = "spine"
                     changed = True
                 except LLMError as exc:
                     warnings.append(f"Couldn't choose the goal's key sections ({exc}); core sections count alike.")
         if changed:
             by_item = {it.key: it for it in items}
-            on_fits({**saved, **{fit_key(by_item[k]): f for k, f in fits.items()}})
+            on_fits(
+                {**saved, **{fit_key(by_item[k]): f for k, f in fits.items()}},
+                [[fit_key(by_item[k]) for k in idea] for idea in spine],
+            )
 
     # 4. One selection across the course.
     progress("Picking the best parts across the course")
@@ -841,7 +872,12 @@ def build_course_plan(
     for p in repeats:
         excludes.setdefault(p.a.key, set()).add(p.b.key)
         excludes.setdefault(p.b.key, set()).add(p.a.key)
-    chosen = select_sections(merged, budget_s, config, excludes=excludes, required=required) if merged else set()
+    first = spine if fits and goal_share > 0 else []
+    chosen = (
+        select_sections(merged, budget_s, config, excludes=excludes, required=required, first=first)
+        if merged
+        else set()
+    )
     needs: list[CourseNeed] = []
     if outside and chosen:
         # A section another source's section teaches the basis of: that teacher goes in,

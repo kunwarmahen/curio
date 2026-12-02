@@ -1061,13 +1061,40 @@ ReAct left and nothing said why.
   Terminal-Bench 18 min); 10 of 12 checklist points are in the playlist. 15 badges, no
   errors at 1280 and 390 px.
 
+### Key sections go in by idea, not by length (2026-12-01)
+- All spine sections scored 100, so they went through the top sections' pass,
+  shortest first, and the knapsack's √minutes: at 1 hour the long ones lost
+  (backprop intuition 5.9 min, self-attention 9.4). The spine is now ideas, each with
+  its main section first, and the selection takes each idea's main section in order,
+  within 70% of the playlist, before anything else; second sections only once every
+  main one is in (a 3-minute eigenvalue example took self-attention's room).
+- The order is the model's. Asked to list ideas by importance, it listed them in
+  learning order (attention last: out at 1 hour); a must / should flag per idea, must
+  first, put attention in. That spine left RAG and optimisation out of CS329Z's
+  1-hour playlist, so the prompt now asks for an idea from each lecture listed unless
+  another teaches it better: over three runs ReAct and RAG were in every one (before,
+  one run of two dropped ReAct, another RAG). The spine call is at temperature 0: two
+  runs on the same prompt gave the same ideas; the changes come from the wording.
+- Real builds on a copy of the live database (ratings reused, only the spine asked
+  again, 3.5 min a build with repeats and checklist):
+  - Deep learning, 1 hour: 18 parts, 16 spine; self-attention (9.4 min) and
+    multi-head attention in, the transformer's later parts out; backprop intuition
+    (3Blue1Brown, L19) is in no length's playlist, as the spine has no idea from it (the
+    chain rule, L20, and micrograd's backward stand for it). 2 of 12 checklist points
+    in the playlist (0–1 before).
+  - CS329Z, 1 hour: every one of its 11 agent lectures gets time (RAG 3.6 min, ReAct's
+    lecture 7.7), against 9 in the run before; 7 of 12 checklist points in the
+    playlist. 3 hours: 42 parts, 11 of 12 points.
+- Saved ratings from before have no idea order: the next build asks only the spine
+  again (about 6 s) and builds the plan again (`SPINE_VERSION`).
+
 ### Known gaps / next steps
-- A curriculum's spine is one model call: run again it changed a little (RAG's two
-  sections left CS329Z's spine, two Terminal-Bench ones came in), so a 1-hour CS329Z
-  playlist has no RAG now. At 1 hour, spine sections over about 5 minutes lose to
-  shorter ones (backprop intuition, 5.9 min; self-attention, 9.4 min).
+- The spine is one call and its wording moves what it leaves out: one wording dropped
+  RAG from CS329Z, the one kept drops 3Blue1Brown's backprop intuition from deep
+  learning. A check after the call (a lecture with core sections and no idea, or an
+  idea the goal names with no section) would catch either; not tried.
 - The deep-learning checklist is written for the goal but its pitfalls still sit in
-  the long coding lectures: 1–2 of 12 points are in the 1-hour playlist.
+  the long coding lectures: 2 of 12 points are in the 1-hour playlist.
 - The share and swap rule are now swept over two libraries, but both are the same
   sources (CS329Z, Karpathy, 3Blue1Brown) for two goals; a curriculum of unrelated
   courses with many outside needs is still untried.

@@ -32,6 +32,9 @@ class PlaylistConfig:
     # fit in `top_share` of the playlist, so shorter sections can't crowd it out.
     top_score: float = 95.0
     top_share: float = 0.5
+    # A curriculum's spine (`first`): each idea's main section, most important idea first,
+    # goes in before the top sections, within this share of the playlist.
+    spine_share: float = 0.7
     # A curriculum: sections that teach what a chosen section needs from another source
     # may push out weaker picks, up to this share of the playlist (`cover_needs`).
     need_share: float = 0.10
@@ -66,11 +69,17 @@ def select_sections(
     *,
     excludes: dict[str, set[str]] | None = None,
     required: set[str] | None = None,
+    first: list[list[str]] | None = None,
 ) -> set[str]:
     """Best sections that fit the budget. `excludes` maps a section to the ones it rules
     out once chosen (a course's repeats: the same material in another lecture).
     `required` sections (a course's pins) are always chosen, first, even past the
-    budget; a section one of them excludes is not.
+    budget; a section one of them excludes is not. `first` (a curriculum's spine: its
+    goal's ideas, most important first, each its sections, main one first) goes in next:
+    each idea's main section in that order, while they fit in `spine_share` of the
+    playlist, then, once every one is in, their second sections. Its sections all score alike, and by the knapsack
+    and the top sections' shortest-first ties the long ones lost at 1 hour (backprop
+    intuition, 5.9 min; self-attention, 9.4) whatever the goal needed most.
 
     A video's playlist is the set with the most total `_pick_value` that fits (a small
     knapsack), then the direct prerequisites of its sections that still fit. Before
@@ -85,7 +94,7 @@ def select_sections(
     banned: set[str] = set()
     by_id = {s.section.id: s for s in scored}
     while True:
-        chosen = _knapsack(scored, budget_s, config, banned=banned, excludes=excludes, required=required)
+        chosen = _knapsack(scored, budget_s, config, banned=banned, excludes=excludes, required=required, first=first)
         clashes = [
             (a, b)
             for a in sorted(chosen)
@@ -228,8 +237,13 @@ def _knapsack(
     banned: set[str] | None = None,
     excludes: dict[str, set[str]] | None = None,
     required: set[str] | None = None,
+    first: list[list[str]] | None = None,
 ) -> set[str]:
     banned, excludes, required = banned or set(), excludes or {}, required or set()
+
+    def clashes(sid: str, others: set[str]) -> bool:
+        return any(sid in excludes.get(x, ()) or x in excludes.get(sid, ()) for x in others)
+
     items = [
         s
         for s in scored
@@ -254,6 +268,29 @@ def _knapsack(
     # 180-minute course playlist) for several shorter ones; the share keeps a 10-minute
     # proof out of a 14-minute playlist (MIT 6.006 lecture 1).
     reserved: set[str] = set(pinned)
+    # A curriculum's spine: the ideas' main sections in their order, then their seconds.
+    if first:
+        left = {s.section.id: s for s in items}
+        room = max(0.0, limit) * config.spine_share
+        for n in range(max(len(idea) for idea in first)):
+            crowded = False
+            for idea in first:
+                if n >= len(idea) or (n and idea[n - 1] not in reserved):
+                    continue  # an idea's second section only with its first
+                s = left.get(idea[n])
+                if s is None or clashes(s.section.id, reserved):
+                    continue
+                if s.section.duration_s + lead > room:
+                    crowded = True
+                    continue
+                reserved.add(s.section.id)
+                room -= s.section.duration_s + lead
+            # Second sections only once every idea's main one is in: a short second (an
+            # eigenvalue worked example) took the room of a long main (self-attention).
+            if crowded:
+                break
+        limit -= sum(s.section.duration_s + lead for s in items if s.section.id in reserved)
+        items = [s for s in items if s.section.id not in reserved and not clashes(s.section.id, reserved)]
     room = max(0.0, limit) * config.top_share
     for s in sorted(items, key=lambda s: (-s.score.final, s.section.duration_s)):
         need = s.section.duration_s + lead
