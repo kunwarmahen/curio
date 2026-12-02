@@ -413,7 +413,7 @@ def test_goal_score_and_batches_keep_a_lecture_together():
     assert batches == ["L1.S00, L1.S01, L1.S02.", "L2.S00, L2.S01, L2.S02."]  # lecture 2 didn't fit in the first
 
 
-def test_a_lecture_the_spine_left_out_gets_a_second_look(service):
+def test_the_spine_gets_a_second_look_at_the_goal_and_the_lectures_left_out(service):
     course_id, a, b, c = _library(service)
     sources = [CurriculumSource(kind="course", id=course_id), CurriculumSource(kind="video", id=c)]
     cid = service.create_curriculum("Build agents", sources)
@@ -426,11 +426,11 @@ def test_a_lecture_the_spine_left_out_gets_a_second_look(service):
     one, two, three = (by_lec[n] for n in sorted(by_lec)[:3])
     fake.fits = {k: "core" for k in [*one[:2], *two[:1], *three[:1]]}
     fake.spine = [{"idea": "from one", "must": False, "sections": one[:1]}]
-    # Lectures two and three had no idea: the second look adds one must idea from two,
-    # and one naming a section it wasn't shown (lecture one's), which is dropped.
+    # It sees every other core section, its lecture marked when it has no idea; it adds
+    # one must idea from two, and one naming a section it wasn't shown (not core: dropped).
     fake.spine_fill = [
         {"idea": "from two", "must": True, "sections": two[:1]},
-        {"idea": "not shown", "must": True, "sections": one[1:2]},
+        {"idea": "not shown", "must": True, "sections": two[1:2]},
     ]
     service.repo.delete_setting("goal_fit:" + cid)
     fake.calls.clear()
@@ -438,11 +438,13 @@ def test_a_lecture_the_spine_left_out_gets_a_second_look(service):
     service.course_plan(cid, minutes=10, force=True)
     assert "SpineFillOut" in fake.calls
     look = fake.prompts[fake.calls.index("SpineFillOut")]
-    assert "from one: " + one[0] in look and two[0] in look and three[0] in look and one[1] not in look
+    assert "from one: " + one[0] in look and all(k in look for k in (one[1], two[0], three[0]))
+    assert look.count("(no idea in the spine)") == 2  # lectures two and three, not one
     spine = service.goal_spine(cid)
     assert len(spine) == 2 and spine[0][0].endswith(two[0].split(".")[1])  # the must idea first
-    # Every lecture with a core section covered: no second look.
+    # Every core section in the spine: nothing to look at.
     fake.fits = {k: "core" for k in one[:2]}
+    fake.spine = [{"idea": "both", "must": True, "sections": one[:2]}]
     fake.spine_fill = []
     service.repo.delete_setting("goal_fit:" + cid)
     fake.calls.clear()

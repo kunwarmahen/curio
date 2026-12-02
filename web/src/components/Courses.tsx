@@ -166,6 +166,8 @@ function PlanCurriculum() {
       <p className="hint">
         Say what you want to learn. Curio suggests courses and videos from your library, you choose, and it puts them in
         the order they build on each other: one playlist that leaves out repeats and what you've already watched.
+        The playlist is picked for this goal, so name the ideas you want and how (for example “deep learning from the
+        math up: linear algebra, how networks learn, building them in code”).
       </p>
       <div className="courses__group-row">
         <label className="visually-hidden" htmlFor="curriculum-goal">

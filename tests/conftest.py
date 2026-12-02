@@ -233,7 +233,7 @@ class FakeLLM:
             ]
             return json.dumps({"ideas": self.spine or ideas})
         if name == "SpineFillOut":
-            return json.dumps({"ideas": self.spine_fill})
+            return json.dumps({"named": [{"topic": "the goal", "taught_by": ""}], "ideas": self.spine_fill})
         if name == "ChecklistOut":
             import re
 

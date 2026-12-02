@@ -307,6 +307,9 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
             Curio picks the best parts across all the lectures for one time budget, leaves out what one lecture
             teaches again from another, and lists what's easy to miss for your goal. With a local model this takes
             about two minutes.
+            {course.curriculum &&
+              ' A curriculum is picked for its goal: its first build also rates every section for it and ' +
+                'chooses the key sections, a few minutes more on a large one.'}
           </p>
           {waiting > 0 && (
             <p className="hint">

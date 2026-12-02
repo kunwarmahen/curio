@@ -85,7 +85,7 @@ COURSE_VERSION = 2
 GOAL_FIT_VERSION = 1
 # Bump when choosing a curriculum's spine changes: a saved spine is chosen again (the
 # ratings are kept) and plans built before are built again.
-SPINE_VERSION = 3
+SPINE_VERSION = 4
 GOAL_FIT_KEY = "goal_fit:"  # a setting per curriculum
 # Course playlist lengths offered, in minutes; the default is about 15 minutes a lecture.
 COURSE_MINUTES = (60, 90, 120, 180, 240, 360)

@@ -33,8 +33,10 @@ class PlaylistConfig:
     top_score: float = 95.0
     top_share: float = 0.5
     # A curriculum's spine (`first`): each idea's main section, most important idea first,
-    # goes in before the top sections, within this share of the playlist.
-    spine_share: float = 0.7
+    # goes in before the top sections, within this share of the playlist. At 0.7 a
+    # 1-hour deep-learning playlist ran out at the 13th of 21 ideas (backprop's 5.9-minute
+    # walkthrough) though 19 of its 20 parts were spine sections anyway.
+    spine_share: float = 0.8
     # A curriculum: sections that teach what a chosen section needs from another source
     # may push out weaker picks, up to this share of the playlist (`cover_needs`).
     need_share: float = 0.10

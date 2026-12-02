@@ -813,15 +813,20 @@ so one analyzed for another goal isn't queued again).
   two parts), at least one per lecture listed unless another teaches it better, each
   marked must or should; must ideas come first. The selection (`select_sections`'
   `first`) takes each idea's main section in that order while they fit in
-  `spine_share` (0.7) of the playlist, then second sections only if every main one got
+  `spine_share` (0.8) of the playlist, then second sections only if every main one got
   in, before the top sections and the knapsack: all spine sections score 100, and by
   the top sections' shortest-first ties and the knapsack's √minutes the long ones lost
   at 1 hour (backprop intuition 5.9 min, self-attention 9.4). The model, asked to list
   ideas by importance, listed them in learning order; a must flag works. Then a second
-  look (`SpineFillOut`, only when needed): lectures with core sections and no idea are
-  shown with the spine, and the model may add up to `SPINE_FILL_MAX` (6) ideas from
-  them, must ones joining the must group; a failed call keeps the first answer. Each
-  wording of the first call left a different lecture out. The ideas' order is saved
+  look (`SpineFillOut`, whenever some core section isn't in the spine): it gets the
+  spine and the other core sections, lectures with no idea marked, lists the ideas the
+  goal names (`named`) with the spine idea teaching each, and may add up to
+  `SPINE_FILL_MAX` (6) ideas, must ones joining the end of the must group; a failed
+  call keeps the first answer. Each wording of the first call left something out
+  (RAG; 3Blue1Brown's backprop walkthrough). Shown only the lectures with no idea, the
+  model took SGD from the backprop lecture; listing the goal's ideas first brought the
+  walkthrough in. A goal that names no ideas ("Build AI agents") gets only the lecture
+  check: its `named` list echoed the learner profile instead. The ideas' order is saved
   with the ratings (`spine`, `spine_version`); a save from another `SPINE_VERSION`
   re-runs only the spine calls, and the version in the plan key builds old plans
   again. For the selection a section

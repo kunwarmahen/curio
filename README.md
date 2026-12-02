@@ -249,8 +249,8 @@ everything above works across them.
 
 ## Curricula
 
-A curriculum is one goal ("build AI agents") across courses *and* single videos from
-your library. On the Courses page, open **Plan a curriculum**, say what you want to
+A curriculum is one goal ("build AI agents: tool use, memory, RAG and evaluation")
+across courses *and* single videos from your library. On the Courses page, open **Plan a curriculum**, say what you want to
 learn and press **Suggest**: Curio reads your library and ticks what helps, with a
 reason for each (a few seconds with a local model). Untick or add what you like (or
 press **Pick them myself** to skip the suggestions), choose an order, and **Make the
@@ -280,17 +280,22 @@ The playlist is picked for the curriculum's goal, not only by how good each sect
 in its own video. On the first build Curio rates every section against the goal
 (central, supporting or off the goal's path) and then chooses the **key sections**:
 the clearest one for each idea the goal names, with the ideas it can't do without
-first, then a second look at any lecture with central sections that got none. Those go in first, whatever their length, and a short playlist drops the last
-ideas rather than the long sections; then the central ones; sections off the goal's
-path only fill time that's left. A 1-hour "deep learning from the math up" playlist then has vectors,
-matrices, gradient descent, the chain rule, micrograd and attention instead of
+first. It then checks its choice: every idea your goal names, and every lecture with
+central sections, should have a key section. Key sections go in first, whatever their
+length, and a short playlist drops the last ideas rather than the long sections; then
+the central ones; sections off the goal's path only fill time that's left. A 1-hour
+"deep learning from the math up" playlist then has vectors, matrices, gradient
+descent, backpropagation, the chain rule, micrograd and self-attention instead of
 Cramer's rule and PyTorch internals. The rating takes a few minutes with a local
 model on a 40-lecture curriculum, once: building again at another length reuses it,
 and a lecture added later is rated when the next build needs it. A part that is one of
 the key sections shows ★ **Key to your goal** in the playlist; while a part plays, and
 in **Edit the playlist**, each section says how it fits the goal. The checklist (Easy
 to miss) is written for the goal too. Write the goal as what you want to be able to
-do; the rating can only follow what it says.
+do, and name the ideas you want and how: "Understand deep learning from the math up:
+linear algebra, how neural networks learn, and building them in code" gets each of
+those checked, while "Build AI agents" leaves the choice of ideas to the model. The
+rating can only follow what the goal says; a curriculum's goal is set when you create it.
 
 A new curriculum has no playlist yet: press **Build the course playlist** on its page.
 Every build first puts the lectures in order. You can switch the order on the

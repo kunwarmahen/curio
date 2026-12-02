@@ -349,7 +349,7 @@ def test_a_short_playlist_keeps_the_spine_ideas_ranked_first():
     ideas = [scored(i, 100, dur=300) for i in range(6)]  # 5 min each
     ranked = [["S05"], ["S04"], ["S03"], ["S02"], ["S01"], ["S00"]]
     chosen = select_sections(ideas, budget_s=20 * 60, config=CFG, first=ranked)
-    # 70% of the 22-minute limit holds three; the knapsack adds one of the rest.
+    # 80% of the 22-minute limit holds three; the knapsack adds one of the rest.
     assert {"S05", "S04", "S03"} <= chosen and len(chosen) == 4
 
 

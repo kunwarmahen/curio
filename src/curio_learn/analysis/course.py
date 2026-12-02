@@ -125,7 +125,13 @@ class GoalSpineOut(BaseModel):
     ideas: list[SpineIdeaOut] = Field(json_schema_extra={"maxItems": 20})
 
 
+class GoalNamedOut(BaseModel):
+    topic: str  # an idea or skill the goal names, and how it asks for it
+    taught_by: str  # the spine idea that teaches it that way, or "" for none
+
+
 class SpineFillOut(BaseModel):
+    named: list[GoalNamedOut] = Field(json_schema_extra={"maxItems": 12})
     ideas: list[SpineIdeaOut] = Field(json_schema_extra={"maxItems": SPINE_FILL_MAX})
 
 
@@ -489,11 +495,15 @@ def goal_spine(
     them in learning order (deep learning: attention last, so out at 1 hour); a must flag
     per idea is asked instead, and the must ideas come first, each group in its order.
 
-    Then a second look: lectures with core sections and no idea are shown with the spine,
-    and the model may add up to `SPINE_FILL_MAX` ideas from them. Each wording of the
-    first call left a different lecture out (RAG from CS329Z with one, 3Blue1Brown's
-    backprop intuition from deep learning with the other). A failed second look keeps
-    the first answer."""
+    Then a second look, shown the spine and every other core section (lectures with no
+    idea marked): the model lists the ideas the goal names and the spine idea teaching
+    each, then may add up to `SPINE_FILL_MAX` ideas for what's missing. Each wording of
+    the first call left something out (RAG from CS329Z with one, 3Blue1Brown's backprop
+    walkthrough from deep learning with the other); shown only the lectures with no idea,
+    the model took SGD from the backprop lecture, and listing the goal's ideas first
+    ("how neural networks learn") brought the walkthrough in. A goal naming no ideas
+    ("Build AI agents") gets only the lecture check. A failed second look keeps the first
+    answer."""
     out = generate_structured(
         provider,
         GoalSpineOut,
@@ -510,8 +520,9 @@ def goal_spine(
     ideas = _spine_ideas(out.ideas, known, used)
     by_key = {it.key: it for it in items}
     covered = {by_key[k].lecture.position for _, keys in ideas for k in keys}
-    left = [it for it in items if it.lecture.position not in covered]
-    if ideas and left:
+    others = [it for it in items if it.key not in used]
+    left = {it.lecture.position for it in others if it.lecture.position not in covered}
+    if ideas and others:
         spine = "\n".join(
             f"- {name}: " + "; ".join(f"{k} {by_key[k].section.title}" for k in keys)
             for name, keys in _named(out.ideas, ideas)
@@ -522,26 +533,36 @@ def goal_spine(
                 SpineFillOut,
                 model=model,
                 system=prompts.GOAL_SPINE_FILL_SYSTEM,
-                user=prompts.goal_spine_fill_user(goal=goal, spine=spine, sections=_by_lecture(left)),
+                user=prompts.goal_spine_fill_user(
+                    goal=goal,
+                    spine=spine,
+                    sections=_by_lecture(others, mark=left),
+                ),
                 shared_prefix=shared,
-                max_tokens=800,
+                max_tokens=1500,
                 retries=retries,
                 task="course[goal spine, second look]",
                 temperature=PAIR_TEMPERATURE,
             )
-            allowed = {it.key for it in left}
-            ideas += _spine_ideas(more.ideas[:SPINE_FILL_MAX], allowed, used)
+            log.info(
+                "Spine's second look: %s",
+                "; ".join(f"{n.topic} -> {n.taught_by or 'none'}" for n in more.named),
+            )
+            ideas += _spine_ideas(more.ideas[:SPINE_FILL_MAX], {it.key for it in others}, used)
         except LLMError as exc:
             log.warning("The spine's second look failed (%s); keeping the first answer", exc)
     ideas.sort(key=lambda m: not m[0])  # must first; stable: the first answer's before the added
     return [keys for _, keys in ideas]
 
 
-def _by_lecture(items: list[Item]) -> str:
+def _by_lecture(items: list[Item], mark: set[int] = frozenset()) -> str:
+    """Section lines under their lecture's heading; a lecture in `mark` (by position)
+    is headed as having no idea in the spine."""
     lines, last = [], None
     for it in items:
         if it.lecture is not last:
-            lines.append(f"## {it.lecture.name}: {it.lecture.analysis.video.title}")
+            note = " (no idea in the spine)" if it.lecture.position in mark else ""
+            lines.append(f"## {it.lecture.name}: {it.lecture.analysis.video.title}{note}")
             last = it.lecture
         lines.append(f"{it.key} {it.section.title}")
     return "\n".join(lines)

@@ -438,22 +438,25 @@ of them; the others are should. A short playlist takes the must ideas first."""
 
 GOAL_SPINE_FILL_SYSTEM = """You are Curio, an expert teacher planning a curriculum for one \
 learner's goal from several courses and videos. You chose the curriculum's spine: the ideas \
-a learner with little time must not miss, each with the sections that teach it. Some \
-lectures have sections rated central to the goal but no idea in the spine; you receive the \
-spine and those lectures' central sections, each with an id like L3.S05 and a title.
+a learner with little time must not miss, each with the sections that teach it. Now check \
+it. You receive the spine and the other sections rated central to the goal, by lecture, \
+each with an id like L3.S05 and a title; lectures with no idea in the spine say so.
 
-For each of those lectures, decide whether it teaches an idea or skill of the goal that the \
-spine doesn't cover, or covers in a way the goal asks for and the spine lacks (for example \
-the intuition where the spine has only the math). If it does, add that idea: its main \
-section first, a second only when the idea has two parts; mark it must when a one-hour \
-playlist for the goal would fail without it, otherwise should. If the spine already covers \
-what the lecture teaches, add nothing for it. Add at most 6 ideas; adding none is fine."""
+1. In `named`, list each idea or skill the goal names, in the goal's words, with the way it \
+asks for it (for example "from the math up" asks for the intuition and the math, "building \
+them in code" for code). For each, give the spine idea that teaches it that way, or "" when \
+none does.
+2. In `ideas`, add what's missing: an idea for each topic with no spine idea, and for each \
+lecture with no idea in the spine that teaches something of the goal the spine doesn't. \
+Take sections from the list: the main one first, a second only when the idea has two parts. \
+Mark an idea must when a one-hour playlist for the goal would fail without it, otherwise \
+should. Add at most 6 ideas; adding none is fine when the spine covers the goal."""
 
 
 def goal_spine_fill_user(*, goal: str, spine: str, sections: str) -> str:
     return (
         f'The goal: "{goal}"\n\nThe spine:\n{spine}\n\n'
-        f"Lectures with central sections and no idea in the spine:\n{sections}\n\nAdd the ideas missing."
+        f"The other sections rated central to it:\n{sections}\n\nCheck the spine and add the ideas missing."
     )
 
 

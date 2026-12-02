@@ -1107,14 +1107,35 @@ ReAct left and nothing said why.
 - A first spine call hit the 1200-token cap on CS329Z (17 ideas) and was retried; the
   cap is now 2000.
 
+### The spine's second look checks the goal's named ideas (2026-12-02)
+- The second look now runs whenever some core section isn't in the spine, sees all of
+  them (lectures with no idea marked), and first lists the ideas the goal names with
+  the spine idea teaching each, then adds what's missing. Deep learning's goal names
+  "linear algebra, how neural networks learn, and building them in code": with either
+  wording of the first call, the second look added 3Blue1Brown's backprop walkthrough
+  (L19), which the lecture-only look had replaced with SGD. "Build AI agents" names no
+  ideas; its `named` list echoed the learner profile, so only the lecture check helps
+  it (ReAct stayed out of the spine with the other wording).
+- At 1 hour the walkthrough was the 13th of 21 ideas and didn't fit in 70% of the
+  playlist; 19 of 20 parts were spine anyway, so `spine_share` is now 0.8.
+- Real builds on the copy (8–17 s for the second look; `SPINE_VERSION` 4):
+  - Deep learning, 1 hour: 18 parts, all spine: linear transformations, matrix
+    multiplication, dot products, neurons, gradient descent, the backprop walkthrough,
+    the chain rule, cross-entropy, micrograd, a linear layer in code, self-attention
+    and multi-head attention. 1 of 12 checklist points in the playlist. 3 hours (at
+    0.7): 20 lectures, 6 of 10 points.
+  - CS329Z, 1 hour: 20 parts, 10 lectures; the design-patterns lecture (L8: ReAct,
+    CodeAct) gets no time now, its ideas being should ones behind the must group (it
+    had 2.9 min at 0.7). 8 of 12 points. 3 hours (at 0.7): 11 lectures, 10 of 12.
+- The app's curriculum form now says to name the ideas you want and how, and a
+  curriculum's build note says its first build rates the sections.
+
 ### Known gaps / next steps
-- The spine's checks are by lecture: a lecture counts as covered by any of its
-  sections, so CS329Z with one wording kept CodeAct and dropped ReAct from the same
-  lecture, and deep learning has SGD where the backprop walkthrough was wanted.
-  Checking the goal's named ideas (the goal text against the ideas' names) would be the
-  next step; the model's choice inside a lecture is still its own.
+- A short playlist follows the must flags, and they're the model's: CS329Z's 1-hour
+  playlist has no ReAct (L8) since its ideas there are should ones. A goal that names
+  no ideas gets no check of which ideas matter.
 - The deep-learning checklist is written for the goal but its pitfalls still sit in
-  the long coding lectures: 0–2 of 12 points are in the 1-hour playlist.
+  the long coding lectures: 1 of 12 points is in the 1-hour playlist.
 - The share and swap rule are now swept over two libraries, but both are the same
   sources (CS329Z, Karpathy, 3Blue1Brown) for two goals; a curriculum of unrelated
   courses with many outside needs is still untried.
