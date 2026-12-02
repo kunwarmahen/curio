@@ -123,8 +123,9 @@ function PlanCurriculum() {
   const [order, setOrder] = useState<CurriculumOrder>('lectures')
   const [cands, setCands] = useState<CurriculumCandidate[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [busy, setBusy] = useState<'' | 'suggest' | 'list' | 'make'>('')
+  const [busy, setBusy] = useState<'' | 'suggest' | 'list' | 'make' | 'goal'>('')
   const [err, setErr] = useState('')
+  const [fuller, setFuller] = useState('')
 
   const key = (c: CurriculumCandidate) => `${c.kind}:${c.id}`
   const load = async (how: 'suggest' | 'list') => {
@@ -147,11 +148,25 @@ function PlanCurriculum() {
       else next.delete(k)
       return next
     })
+  const chosen = () => (cands ?? []).filter((c) => picked.has(key(c))).map((c) => ({ kind: c.kind, id: c.id }))
+  const suggestGoal = async () => {
+    setBusy('goal')
+    setErr('')
+    try {
+      const got = await api.fullerGoal(goal, chosen())
+      setFuller(got.goal.trim() === goal.trim() ? '' : got.goal)
+      if (got.goal.trim() === goal.trim()) setErr('Your goal already names its ideas.')
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Could not suggest a goal.')
+    } finally {
+      setBusy('')
+    }
+  }
   const make = async () => {
     setBusy('make')
     setErr('')
     try {
-      const sources = (cands ?? []).filter((c) => picked.has(key(c))).map((c) => ({ kind: c.kind, id: c.id }))
+      const sources = chosen()
       const { course_id } = await api.createCurriculum(goal, sources, order, title)
       navigate(`/c/${course_id}`)
     } catch (e) {
@@ -215,6 +230,34 @@ function PlanCurriculum() {
                 </li>
               ))}
             </ul>
+          )}
+          <div className="curriculum__goal-help">
+            <button
+              type="button"
+              className="button-quiet"
+              disabled={!!busy || !goal.trim() || picked.size === 0}
+              onClick={suggestGoal}
+            >
+              {busy === 'goal' ? 'Reading the lectures…' : 'Suggest a fuller goal'}
+            </button>
+            <span className="muted">
+              The playlist is checked against the ideas your goal names; this names them from what you picked.
+            </span>
+          </div>
+          {fuller && (
+            <p className="hint curriculum__fuller" role="status">
+              Suggested goal: “{fuller}”{' '}
+              <button
+                type="button"
+                className="button-quiet"
+                onClick={() => {
+                  setGoal(fuller)
+                  setFuller('')
+                }}
+              >
+                Use it
+              </button>
+            </p>
           )}
           <div className="curriculum__order">
             <span className="muted">Order:</span>

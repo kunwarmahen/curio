@@ -664,7 +664,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ goal, sources, order, title }),
     }),
-  setCurriculum: (id: string, settings: { order?: CurriculumOrder; auto_order?: boolean }) =>
+  /** The goal with the ideas it needs named, from what the sources teach. */
+  fullerGoal: (goal: string, sources: { kind: 'course' | 'video'; id: string }[]) =>
+    request<{ goal: string }>('/curricula/fuller-goal', { method: 'POST', body: JSON.stringify({ goal, sources }) }),
+  fullerCurriculumGoal: (id: string, goal: string) =>
+    request<{ goal: string }>(`/courses/${encodeURIComponent(id)}/curriculum/fuller-goal`, {
+      method: 'POST',
+      body: JSON.stringify({ goal }),
+    }),
+  setCurriculum: (id: string, settings: { order?: CurriculumOrder; auto_order?: boolean; goal?: string }) =>
     request<Course>(`/courses/${encodeURIComponent(id)}/curriculum`, {
       method: 'PUT',
       body: JSON.stringify(settings),

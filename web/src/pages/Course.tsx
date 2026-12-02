@@ -139,6 +139,7 @@ function CurriculumPanel({ course, onChange }: { course: Course; onChange: () =>
   return (
     <section className="curriculum" aria-labelledby="curriculum-heading">
       <h2 id="curriculum-heading">Curriculum: {cur.goal}</h2>
+      <GoalEditor course={course} onChange={onChange} />
       <div className="curriculum__order">
         <span className="muted">Order:</span>
         <fieldset className="segmented" disabled={busy}>
@@ -189,6 +190,84 @@ function CurriculumPanel({ course, onChange }: { course: Course; onChange: () =>
         </p>
       )}
     </section>
+  )
+}
+
+/** Change a curriculum's goal, with a fuller wording Curio can suggest from its lectures. */
+function GoalEditor({ course, onChange }: { course: Course; onChange: () => void }) {
+  const goal = course.curriculum!.goal
+  const [text, setText] = useState(goal)
+  const [busy, setBusy] = useState<'' | 'suggest' | 'save'>('')
+  const [err, setErr] = useState('')
+  useEffect(() => setText(goal), [goal])
+  const suggest = async () => {
+    setBusy('suggest')
+    setErr('')
+    try {
+      const got = await api.fullerCurriculumGoal(course.id, text)
+      if (got.goal.trim() === text.trim()) setErr('This goal already names its ideas.')
+      else setText(got.goal)
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Could not suggest a goal.')
+    } finally {
+      setBusy('')
+    }
+  }
+  const save = async () => {
+    setBusy('save')
+    setErr('')
+    try {
+      await api.setCurriculum(course.id, { goal: text })
+      onChange()
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Could not change the goal.')
+    } finally {
+      setBusy('')
+    }
+  }
+  const changed = text.trim() !== goal.trim()
+  return (
+    <details className="curriculum__why">
+      <summary>Change the goal</summary>
+      <p className="hint">
+        The playlist is picked for the goal and checked against the ideas it names: name what you want and how (for
+        example “from the math up”, “in code”). A new goal is rated again on the next build, a few minutes with a
+        local model.
+      </p>
+      <label className="visually-hidden" htmlFor="curriculum-goal-edit">
+        Goal
+      </label>
+      <textarea
+        id="curriculum-goal-edit"
+        className="curriculum__goal-text"
+        rows={3}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="curriculum__goal-help">
+        <button type="button" className="button-quiet" disabled={!!busy || !text.trim()} onClick={suggest}>
+          {busy === 'suggest' ? 'Reading the lectures…' : 'Suggest a fuller goal'}
+        </button>
+        <button
+          type="button"
+          className="button-primary"
+          disabled={!!busy || !changed || !text.trim()}
+          onClick={save}
+        >
+          {busy === 'save' ? 'Saving…' : 'Save the goal'}
+        </button>
+        {changed && (
+          <button type="button" className="button-quiet" disabled={!!busy} onClick={() => setText(goal)}>
+            Undo
+          </button>
+        )}
+      </div>
+      {err && (
+        <p className="form-error" role="alert">
+          {err}
+        </p>
+      )}
+    </details>
   )
 }
 

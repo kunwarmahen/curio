@@ -404,6 +404,29 @@ class PicksOut(BaseModel):
     picks: list[PickOut]
 
 
+class FullerGoalOut(BaseModel):
+    goal: str
+
+
+def fuller_goal(provider: LLMProvider, *, goal: str, sources: str, model: str, retries: int = 2) -> str:
+    """The learner's goal with the ideas it needs named, from what the `sources` teach
+    (their titles and key concepts). A curriculum's spine is checked against the ideas
+    its goal names; "Build AI agents" names none, so which ideas a short playlist keeps
+    was left to the model (CS329Z's 1-hour playlist lost ReAct)."""
+    out = generate_structured(
+        provider,
+        FullerGoalOut,
+        model=model,
+        system=prompts.CURRICULUM_GOAL_SYSTEM,
+        user=prompts.curriculum_goal_user(goal=goal, sources=sources),
+        max_tokens=300,
+        retries=retries,
+        task="curriculum[fuller goal]",
+        temperature=0.0,
+    )
+    return " ".join(out.goal.split()) or goal
+
+
 def suggest_sources(
     provider: LLMProvider,
     *,

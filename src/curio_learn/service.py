@@ -17,6 +17,7 @@ from curio_learn.analysis.course_ask import LectureText, answer_course_question,
 from curio_learn.analysis.curriculum import (
     SemanticMatcher,
     Source,
+    fuller_goal,
     order_sources,
     phrases,
     source_edges,
@@ -1067,6 +1068,50 @@ class CurioService:
             retries=self.settings.llm_max_retries,
         )
 
+    def fuller_goal(self, goal: str, sources: list[CurriculumSource]) -> str:
+        """`goal` with the ideas it needs named, from what the chosen sources teach; the
+        learner sees it and decides whether to use it."""
+        goal = goal.strip()
+        if not goal:
+            raise AnalysisError("Say what you want to learn.")
+        videos: list[tuple[str, str]] = []
+        for src in sources:
+            if src.kind == "course":
+                data = self.repo.get_course(src.id)
+                videos += [(x["video_id"], x.get("title", "")) for x in data["lectures"]] if data else []
+            elif (a := self.repo.get_analysis(src.id)) is not None:
+                videos.append((a.video.video_id, a.video.title))
+        return self._fuller_goal(goal, videos)
+
+    def fuller_curriculum_goal(self, course_id: str, goal: str = "") -> str:
+        """A curriculum's goal (or `goal`, being edited) with its ideas named, from its lectures."""
+        data = self.repo.get_course(course_id)
+        cur = self.repo.get_curriculum(course_id)
+        if data is None or cur is None:
+            raise KeyError(course_id)
+        goal = goal.strip() or cur["goal"]
+        return self._fuller_goal(goal, [(x["video_id"], x.get("title", "")) for x in data["lectures"]])
+
+    def _fuller_goal(self, goal: str, videos: list[tuple[str, str]]) -> str:
+        if not videos:
+            raise AnalysisError("Pick the courses and videos first.")
+        done = {}
+        for r in self.repo.analyses_for_videos([v for v, _ in videos]):
+            if r["status"] == AnalysisStatus.DONE and r["video_id"] not in done:
+                done[r["video_id"]] = r["id"]  # newest first
+        lines = []
+        for video_id, title in videos:
+            a = self.repo.get_analysis(done[video_id]) if video_id in done else None
+            concepts = ", ".join(a.key_concepts[:8]) if a else ""
+            lines.append(f"- {a.video.title if a else title}" + (f": {concepts}" if concepts else ""))
+        return fuller_goal(
+            self.llm,
+            goal=goal,
+            sources="\n".join(lines),
+            model=self.settings.model_for("course"),
+            retries=self.settings.llm_max_retries,
+        )
+
     def create_curriculum(
         self, goal: str, sources: list[CurriculumSource], *, title: str = "", order: str = "lectures"
     ) -> str:
@@ -1160,12 +1205,31 @@ class CurioService:
             raise KeyError(course_id)
         return [lec.video_id for lec in self._lectures(data) if lec.state is LectureState.MISSING]
 
-    def set_curriculum(self, course_id: str, *, order: str | None = None, auto_order: bool | None = None) -> Course:
-        """Change how a curriculum is ordered. Turning Curio's order back on reorders the
-        lectures now; the playlist follows the next time it's built."""
-        if self.repo.get_curriculum(course_id) is None:
+    def set_curriculum(
+        self,
+        course_id: str,
+        *,
+        order: str | None = None,
+        auto_order: bool | None = None,
+        goal: str | None = None,
+    ) -> Course:
+        """Change a curriculum's goal or how it's ordered. Turning Curio's order back on
+        reorders the lectures now; the playlist follows the next time it's built. A new
+        goal drops the sections' ratings: the next build rates them for it (the plan key
+        holds the goal), and a name that was the old goal follows it."""
+        cur = self.repo.get_curriculum(course_id)
+        if cur is None:
             raise KeyError(course_id)
         fields: dict = {}
+        if goal is not None and goal.strip() != cur["goal"]:
+            goal = goal.strip()
+            if not goal:
+                raise AnalysisError("Say what you want to learn.")
+            fields["goal"] = goal
+            self.repo.delete_setting(GOAL_FIT_KEY + course_id)
+            data = self.repo.get_course(course_id)
+            if data is not None and data["title"] == cur["goal"][:80]:
+                self.repo.update_course(course_id, title=goal[:80])
         if order is not None:
             if order not in ("lectures", "sections"):
                 raise AnalysisError("Order by whole lectures or section by section.")

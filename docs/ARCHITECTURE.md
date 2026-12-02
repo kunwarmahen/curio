@@ -85,7 +85,7 @@ curio/
 │   │   ├── study.py          quizzes and flashcards, spaced-repetition schedule
 │   │   ├── course.py         course playlist across lectures: repeats, goal fit, checklist
 │   │   ├── course_ask.py     Ask the course: search across lectures, cited answers
-│   │   ├── curriculum.py     curricula: needs across sources, ordering, suggesting sources
+│   │   ├── curriculum.py     curricula: needs across sources, ordering, suggesting sources and a fuller goal
 │   │   └── pipeline.py       orchestrates the steps, reports progress, saves step checkpoints
 │   ├── storage/
 │   │   ├── orm.py            SQLAlchemy tables
@@ -215,7 +215,9 @@ invent a timestamp: code converts the numbers to the original cue times.
 | `GET`  | `/curricula/candidates` | `CurriculumCandidate[]`: every course (not curricula) and analyzed video outside them; no model call |
 | `POST` | `/curricula/suggest` | `{goal}` → the candidates with `suggested` and `reason` (one model call) |
 | `POST` | `/curricula` | `{goal, title?, sources: [{kind: course\|video, id}], order: lectures\|sections}` → `201 {course_id}`: a curriculum, ordered by what builds on what |
-| `PUT`  | `/courses/{id}/curriculum` | `{order?, auto_order?}` → `Course`; `404` for a plain course |
+| `POST` | `/curricula/fuller-goal` | `{goal, sources}` → `{goal}`: the goal with the ideas it needs named, from the sources' titles and key concepts (one model call; `400` with no sources) |
+| `POST` | `/courses/{id}/curriculum/fuller-goal` | `{goal}` (`""` for the saved one) → `{goal}`, from the curriculum's lectures |
+| `PUT`  | `/courses/{id}/curriculum` | `{order?, auto_order?, goal?}` → `Course`; a new goal drops the sections' ratings and renames a course named after the old one; `404` for a plain course |
 | `POST` | `/courses/combine` | `{title, course_ids}` → `201 {course_id}`: a learning path, the courses' lectures in that order without duplicates, the first course's goal |
 | `POST` | `/courses/group` | `{title, analysis_ids}` → `201 {course_id}`: a course of analyzed videos, in upload order |
 | `GET`  | `/courses` / `/courses/{id}` | `Course`: lectures with their state (`ready`, `other_goal`, `queued`, `analyzing`, `failed`, `missing`), the newest `plan`, `plan_stale`, and `custom_parts` (the learner's own course playlist, or `null`; only on `/courses/{id}`) |
@@ -887,7 +889,22 @@ so one analyzed for another goal isn't queued again).
   retrieval) come after Lecture 3.
 - API: `GET /curricula/candidates`, `POST /curricula/suggest {goal}`,
   `POST /curricula {goal, title?, sources[{kind, id}], order}` → `{course_id}`,
-  `PUT /courses/{id}/curriculum {order?, auto_order?}` → `Course` (with `curriculum`).
+  `POST /curricula/fuller-goal` and `/courses/{id}/curriculum/fuller-goal` → `{goal}`,
+  `PUT /courses/{id}/curriculum {order?, auto_order?, goal?}` → `Course` (with
+  `curriculum`).
+- **A fuller goal** (`fuller_goal` in `analysis/curriculum.py`): the spine's second
+  look checks the ideas a goal names, and "Build AI agents" names none, so its 1-hour
+  playlist kept whatever the model's must flags said (ReAct out). One call rewrites a
+  goal to name 4–8 ideas the sources teach, from each lecture's title and up to 8 key
+  concepts, keeping the learner's words first and returning a goal that already names
+  its ideas unchanged. The learner sees it and decides, when planning (`Suggest a
+  fuller goal`, from the sources picked) or on the curriculum's page (`Change the
+  goal`). A changed goal (`set_curriculum(goal=)`) deletes the saved ratings; the plan
+  key holds the goal, so the next build rates the sections again. CS329Z: "Build AI
+  agents" → "Build AI agents: LLM fundamentals, ReAct reasoning, tool use, RAG,
+  memory, multi-agent orchestration, frameworks, and evaluation"; its 1-hour playlist
+  then has ReAct (L8, 3 min, and the ReAct example in L2) and all 11 lectures, 5.2 min
+  to build with the rating. The deep-learning goal came back unchanged.
 
 **Course quiz and flashcards.** A study set per lecture with scope `course`: its
 `segment_ids` are the section ids the course playlist uses from that lecture, and its

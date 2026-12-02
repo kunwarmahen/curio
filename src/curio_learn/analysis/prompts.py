@@ -536,6 +536,22 @@ not). Name the subject, not the candidate's id.
 Judge from the titles and descriptions only. Return one entry per candidate id, in order."""
 
 
+CURRICULUM_GOAL_SYSTEM = """You are Curio, an expert teacher helping a learner word the goal of \
+a curriculum built from courses and videos. Curio picks the playlist for the goal and checks \
+that every idea the goal names is taught, so a goal that names its ideas gets a better \
+playlist.
+
+Rewrite the goal: keep the learner's words and aim first, then after a colon name the 4 to 8 \
+ideas or skills the goal needs that the sources teach, in the order a learner meets them, \
+in short plain phrases. Keep any way the goal asks for them (for example "from the math up" \
+or "in code"). Don't add ideas the sources don't teach or the goal doesn't need. At most 40 \
+words. If the goal already names its ideas, return it unchanged."""
+
+
+def curriculum_goal_user(*, goal: str, sources: str) -> str:
+    return f'The goal: "{goal}"\n\nThe sources:\n{sources}\n\nReturn the goal, its ideas named.'
+
+
 def curriculum_suggest_user(*, goal: str, candidates: str, ids: list[str]) -> str:
     return (
         f"Goal: {goal}\n\nCandidates:\n{candidates}\n\n"

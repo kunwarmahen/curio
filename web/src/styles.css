@@ -2205,6 +2205,24 @@ button.stretch:hover,
 .courses__group .curriculum__order {
   margin: 0.75rem 0;
 }
+/* A curriculum's goal: Curio's fuller wording, and the editor on its page. */
+.curriculum__goal-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+.curriculum__goal-help .muted {
+  font-size: var(--t-small);
+}
+.curriculum__goal-text {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.curriculum__fuller {
+  margin: 0.5rem 0;
+}
 
 
 /* GPU page: meters for the card, then the programs on it. */

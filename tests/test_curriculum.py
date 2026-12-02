@@ -450,3 +450,36 @@ def test_the_spine_gets_a_second_look_at_the_goal_and_the_lectures_left_out(serv
     fake.calls.clear()
     service.course_plan(cid, minutes=12, force=True)
     assert "GoalSpineOut" in fake.calls and "SpineFillOut" not in fake.calls
+
+
+def test_a_fuller_goal_is_suggested_and_a_new_goal_is_rated_again(service):
+    with TestClient(create_app(service)) as client:
+        course_id, a, b, c = _library(service)
+        sources = [CurriculumSource(kind="course", id=course_id), CurriculumSource(kind="video", id=c)]
+        fake = service.llm
+        fuller = service.fuller_goal("Build agents", sources)
+        assert fuller == "Build agents: tool use, memory and evaluation"
+        prompt = fake.prompts[fake.calls.index("FullerGoalOut")]
+        assert prompt.count("\n- ") == 3  # one line per lecture and video, titles and concepts
+        with pytest.raises(AnalysisError):
+            service.fuller_goal("  ", sources)
+        r = client.post("/api/v1/curricula/fuller-goal", json={"goal": "Build agents", "sources": []})
+        assert r.status_code == 400  # nothing picked
+
+        cid = service.create_curriculum("Build agents", sources)
+        service.course_plan(cid, minutes=10)
+        assert service.goal_fits(cid)
+        r = client.post(f"/api/v1/courses/{cid}/curriculum/fuller-goal", json={"goal": ""})
+        assert r.json()["goal"] == fuller
+        # The same goal changes nothing; a new one drops the ratings and renames a course
+        # named after the goal, and the next build rates the sections again.
+        service.set_curriculum(cid, goal=" Build agents ")
+        assert service.goal_fits(cid)
+        r = client.put(f"/api/v1/courses/{cid}/curriculum", json={"goal": fuller})
+        assert r.status_code == 200 and r.json()["curriculum"]["goal"] == fuller and r.json()["title"] == fuller
+        assert service.goal_fits(cid) == {}
+        fake.calls.clear()
+        plan = service.course_plan(cid, minutes=10)  # not forced: the goal is in the plan key
+        assert "GoalFitsOut" in fake.calls and plan.status is AnalysisStatus.DONE
+        with pytest.raises(AnalysisError):
+            service.set_curriculum(cid, goal="  ")

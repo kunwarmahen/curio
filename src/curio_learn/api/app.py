@@ -156,6 +156,16 @@ class CurriculumRequest(BaseModel):
 class CurriculumSettingsBody(BaseModel):
     order: str | None = None
     auto_order: bool | None = None
+    goal: str | None = None
+
+
+class FullerGoalRequest(BaseModel):
+    goal: str
+    sources: list[CurriculumSource] = []
+
+
+class GoalText(BaseModel):
+    goal: str
 
 
 class CombineRequest(BaseModel):
@@ -501,6 +511,17 @@ def create_app(service: CurioService | None = None) -> FastAPI:
     def suggest_curriculum(body: SuggestCurriculumRequest, request: Request):
         return svc(request).suggest_curriculum(body.goal)
 
+    @app.post("/api/v1/curricula/fuller-goal", response_model=GoalText)
+    def fuller_goal(body: FullerGoalRequest, request: Request):
+        return GoalText(goal=svc(request).fuller_goal(body.goal, body.sources))
+
+    @app.post("/api/v1/courses/{course_id}/curriculum/fuller-goal", response_model=GoalText)
+    def fuller_curriculum_goal(course_id: str, body: GoalText, request: Request):
+        try:
+            return GoalText(goal=svc(request).fuller_curriculum_goal(course_id, body.goal))
+        except KeyError:
+            raise HTTPException(404, {"code": "not_found", "message": "Not a curriculum"}) from None
+
     @app.post("/api/v1/curricula", status_code=201, response_model=CourseAccepted)
     def create_curriculum(body: CurriculumRequest, request: Request):
         s = svc(request)
@@ -513,7 +534,7 @@ def create_app(service: CurioService | None = None) -> FastAPI:
     @app.put("/api/v1/courses/{course_id}/curriculum", response_model=Course)
     def set_curriculum(course_id: str, body: CurriculumSettingsBody, request: Request):
         try:
-            return svc(request).set_curriculum(course_id, order=body.order, auto_order=body.auto_order)
+            return svc(request).set_curriculum(course_id, order=body.order, auto_order=body.auto_order, goal=body.goal)
         except KeyError:
             raise HTTPException(404, {"code": "not_found", "message": "Not a curriculum"}) from None
 

@@ -295,7 +295,12 @@ to miss) is written for the goal too. Write the goal as what you want to be able
 do, and name the ideas you want and how: "Understand deep learning from the math up:
 linear algebra, how neural networks learn, and building them in code" gets each of
 those checked, while "Build AI agents" leaves the choice of ideas to the model. The
-rating can only follow what the goal says; a curriculum's goal is set when you create it.
+rating can only follow what the goal says. Once you've ticked the courses and videos,
+**Suggest a fuller goal** names the ideas from what they teach ("Build AI agents: LLM
+fundamentals, ReAct reasoning, tool use, RAG, memory, …"); press **Use it** to take
+it, or edit it first. On a curriculum's page, **Change the goal** does the same for a
+curriculum you already have. A new goal is rated again on the next build: a few
+minutes with a local model on a large curriculum.
 
 A new curriculum has no playlist yet: press **Build the course playlist** on its page.
 Every build first puts the lectures in order. You can switch the order on the

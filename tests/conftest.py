@@ -199,6 +199,9 @@ class FakeLLM:
                     "recommendations": [{"text": "Try the method yourself.", "section_ids": [ids[0]]}],
                 }
             )
+        if name == "FullerGoalOut":
+            goal = user.split('The goal: "', 1)[1].split('"', 1)[0]
+            return json.dumps({"goal": f"{goal}: tool use, memory and evaluation"})
         if name == "PicksOut":
             import re
 

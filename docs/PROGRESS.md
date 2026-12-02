@@ -1130,10 +1130,33 @@ ReAct left and nothing said why.
 - The app's curriculum form now says to name the ideas you want and how, and a
   curriculum's build note says its first build rates the sections.
 
+- Checked on the live app after the restart: deep learning at 1 hour, 18 parts, all
+  spine, the backprop walkthrough (7.8 min) and self-attention in, 1 of 12 checklist
+  points; "Build AI agents" at 3 hours, 42 parts, all 11 lectures, 11 of 12 points.
+  The second looks took 8.8 and 17.5 s.
+
+### A fuller goal, and a curriculum's goal can change (2026-12-02)
+- **Suggest a fuller goal** (when planning, from the sources ticked) and **Change the
+  goal** (on a curriculum's page, with the same suggestion) — one model call that
+  names 4–8 ideas the sources teach after the learner's own words. The learner sees it
+  and decides. A changed goal deletes the saved ratings, renames a course named after
+  the old goal, and the next build rates the sections again.
+- On the copy: "Build AI agents" → "Build AI agents: LLM fundamentals, ReAct
+  reasoning, tool use, RAG, memory, multi-agent orchestration, frameworks, and
+  evaluation". Rebuilt at 1 hour with it (5.2 min with the rating): 23 parts, all 11
+  lectures, ReAct back (L8's ReAct section, 3 min, and L2's ReAct example); 6 of 12
+  checklist points in the playlist. The deep-learning goal, which names its ideas,
+  came back unchanged.
+- In the browser (1280 and 390 px, no errors, no sideways scroll): the goal editor's
+  Save is off until the text changes, Undo restores it, and a goal that already names
+  its ideas says so. Planning with two deep-learning courses ticked under "Build AI
+  agents", the suggestion named their ideas (tokenization, self-attention, RLHF, LoRA,
+  …): it follows the sources, so it fits the goal only as well as the sources do.
+
 ### Known gaps / next steps
-- A short playlist follows the must flags, and they're the model's: CS329Z's 1-hour
-  playlist has no ReAct (L8) since its ideas there are should ones. A goal that names
-  no ideas gets no check of which ideas matter.
+- The live "Build AI agents" curriculum still has its short goal; a fuller one is the
+  learner's choice (its 1-hour playlist has no ReAct until then).
+- A suggested goal follows the sources ticked, even ones that don't serve the goal.
 - The deep-learning checklist is written for the goal but its pitfalls still sit in
   the long coding lectures: 1 of 12 points is in the 1-hour playlist.
 - The share and swap rule are now swept over two libraries, but both are the same
