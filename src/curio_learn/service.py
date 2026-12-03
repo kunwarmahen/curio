@@ -1265,8 +1265,9 @@ class CurioService:
         auto_order: bool | None = None,
         goal: str | None = None,
     ) -> Course:
-        """Change a curriculum's goal or how it's ordered. Turning Curio's order back on
-        reorders the lectures now; the playlist follows the next time it's built. A new
+        """Change a curriculum's goal or how it's ordered. `auto_order=True` (turning
+        Curio's order back on, or asking again) puts the sources in order by level and
+        then by what builds on what, now; the playlist follows the next time it's built. A new
         goal drops the sections' ratings: the next build rates them for it (the plan key
         holds the goal), and a name that was the old goal follows it."""
         cur = self.repo.get_curriculum(course_id)
@@ -1291,8 +1292,37 @@ class CurioService:
         if fields:
             self.repo.save_curriculum(course_id, **fields)
         if auto_order:
+            self._level_curriculum(course_id)
             self.order_curriculum(course_id)
         return self.course(course_id)
+
+    def _level_curriculum(self, course_id: str) -> None:
+        """Put a curriculum's sources (each course's lectures as one block, in their own
+        order) from introductory to advanced, as a new curriculum is made: curricula made
+        before kept the library's order."""
+        data = self.repo.get_course(course_id)
+        cur = self.repo.get_curriculum(course_id)
+        if data is None or cur is None:
+            return
+        blocks: dict[str, list[dict]] = {}
+        sources: list[CurriculumSource] = []
+        analysis_ids = {lec.video_id: lec.analysis_id for lec in self._lectures(data)}
+        for x in data["lectures"]:
+            group = cur["groups"].get(x["video_id"], "")
+            key = group or "video:" + x["video_id"]
+            if key not in blocks:
+                blocks[key] = []
+                if group:
+                    sources.append(CurriculumSource(kind="course", id=group))
+                else:
+                    sources.append(CurriculumSource(kind="video", id=analysis_ids.get(x["video_id"]) or ""))
+            blocks[key].append(x)
+        keys = list(blocks)
+        ranked = self._by_level(sources)
+        order = [keys[next(i for i, s in enumerate(sources) if s is r)] for r in ranked]
+        lectures = [x for k in order for x in blocks[k]]
+        if lectures != data["lectures"]:
+            self.repo.update_course(course_id, lectures=lectures)
 
     def order_curriculum(self, course_id: str) -> list[str]:
         """Put a curriculum's lectures in the order they build on each other (no model

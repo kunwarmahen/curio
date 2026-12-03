@@ -140,6 +140,12 @@ def test_sources_go_from_introductory_to_advanced(service):
     service.llm.level = ["s9"]  # nothing usable: the order given
     cid = service.create_curriculum("Build agents too", sources)
     assert [lec.video_id for lec in service.course(cid).lectures] == VIDS
+    # A curriculum made before is ordered again on request; a course stays one block.
+    service.llm.level = ["s2", "s1"]
+    service.set_curriculum(cid, auto_order=True)
+    assert [lec.video_id for lec in service.course(cid).lectures] == [VIDS[2], VIDS[0], VIDS[1]]
+    prompt = service.llm.prompts[len(service.llm.calls) - 1 - service.llm.calls[::-1].index("LevelOrderOut")]
+    assert "[s1] course: Agents course" in prompt and "[s2] video: " in prompt
 
 
 def test_level_order_reads_what_the_model_wrote():

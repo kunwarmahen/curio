@@ -1206,12 +1206,19 @@ ReAct left and nothing said why.
   its ideas (context engineering, RAG, tool calling, design patterns, memory,
   multi-agent systems, evaluation).
 
+### Curricula made before can be ordered by level (2026-12-02)
+- **Order them again** on a curriculum's page (and **Let Curio order them** after a
+  hand reorder) now orders by level first, each course's lectures kept as one block,
+  then by needs. A build still orders by needs only, so no model call is added to it.
+- On a copy of the live database, the 35-lecture curriculum made before level order
+  (MIT's intro 34th) came out in 16 s in the same order as one made fresh: 3Blue1Brown
+  with MIT's intro, Karpathy, MIT's generative and language-model lectures, CS329Z.
+  Checked in a browser: the button, its "Ordering…" state, no console errors.
+
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
 - A suggested goal follows the sources ticked, even ones that don't serve the goal.
-- Level order runs only when a curriculum is made; an existing one keeps its order
-  until it is made again.
 - On hold: Curio can't find courses itself. It only suggests from the library (the
   curriculum's suggest step), and the sources for the deep-learning curriculum were
   picked by hand. Finding playlists for a goal (a yt-dlp search, ranked by the suggest

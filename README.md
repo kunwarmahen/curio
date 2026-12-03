@@ -315,6 +315,8 @@ playlist, pins, your own playlist (which follows the section-by-section order to
 the checklist, Ask, quiz and flashcards. Lectures of a chosen course that were never
 analyzed are queued for tonight; one analyzed for another goal is used as it is.
 Moving a lecture by hand keeps your order until you press **Let Curio order them**.
+**Order them again** puts a curriculum in order from scratch, introductory first: use
+it on a curriculum made before Curio ordered by level.
 
 ## Using it from your phone or another computer
 

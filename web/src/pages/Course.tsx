@@ -166,16 +166,25 @@ function CurriculumPanel({ course, onChange }: { course: Course; onChange: () =>
       )}
       <NeedsNote course={course} />
       {cur.auto_order ? (
-        cur.notes.length > 0 && (
-          <details className="curriculum__why">
-            <summary>Why this order</summary>
-            <ul>
-              {cur.notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </details>
-        )
+        <>
+          <p className="hint">
+            Curio orders the courses and videos from introductory to advanced, then puts what a lecture needs before
+            it.{' '}
+            <button type="button" className="button-quiet" disabled={busy} onClick={() => change({ auto_order: true })}>
+              {busy ? 'Ordering…' : 'Order them again'}
+            </button>
+          </p>
+          {cur.notes.length > 0 && (
+            <details className="curriculum__why">
+              <summary>Why this order</summary>
+              <ul>
+                {cur.notes.map((n) => (
+                  <li key={n}>{n}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       ) : (
         <p className="hint">
           You've put the lectures in your own order.{' '}

@@ -770,7 +770,9 @@ so one analyzed for another goal isn't queued again).
   count once), and at least twice what the course teaches of A's. Per lecture,
   3Blue1Brown (one need each of lectures 2 and 5) never moved. A course's lectures always keep its
   order; edges closing a cycle are dropped, weakest first. The given order is first
-  set by level (`level_order`, at creation only): one model call orders the picked
+  set by level (`level_order`, when a curriculum is made and on `set_curriculum(auto_order=True)`,
+  which `_level_curriculum` does with each course's lectures as one block; never
+  before a build): one model call orders the picked
   sources from introductory to advanced by title and lecture titles or overview, ids
   it leaves out keeping their place after the rest, the library's order when it fails.
   Before it, the library's list (courses before videos) put MIT's "Introduction to Deep
@@ -781,7 +783,9 @@ so one analyzed for another goal isn't queued again).
   everything put CS329Z's lecture 7 before lecture 2; hence the fixed course order.
   `notes` say once per moved source what it teaches the first lecture that needs it.
   Lectures without an analysis stay after their old neighbour. `submit_course_plan`
-  re-orders before every build unless the learner reordered by hand (`auto_order`).
+  re-orders before every build unless the learner reordered by hand (`auto_order`),
+  by needs only. The page's **Let Curio order them** and **Order them again** send
+  `auto_order: true`: level order, then needs (16 s on the 35-lecture curriculum).
 - **Section by section** (`order_sections`, plan `order: "sections"`): chosen
   sections in lecture order, each source's in time order and each course's lectures in
   order, with a chosen teaching section pulled ahead of a chosen section of another
