@@ -256,12 +256,15 @@ reason for each (a few seconds with a local model). Untick or add what you like 
 press **Pick them myself** to skip the suggestions), choose an order, and **Make the
 curriculum**.
 
-- **Whole lectures** (the default): each lecture or video plays through. A video that
+- **Whole lectures** (the default): each lecture or video plays through. Curio first
+  puts what you picked in order from introductory to advanced, judging by titles and
+  descriptions (MIT's "Introduction to Deep Learning" before a course on agents,
+  whatever order your library lists them in). Then a video that
   a course needs goes just before the first lecture that needs it (Karpathy's LLM
   talk before CS329Z's first lecture, 3Blue1Brown's neural networks before "LLMs for
   Agent Builders"). Curio matches what a lecture needs to what a video teaches by
   meaning, not just words ("LLMs" and "large language models" are the same thing); each course keeps its own lecture order;
-  anything nothing needs stays where you put it. **Why this order** on the
+  anything nothing needs keeps its place in that order. **Why this order** on the
   curriculum's page says what moved and why.
 - **Section by section**: sections from different lectures interleave when one needs
   what another teaches. Each course still keeps its order.

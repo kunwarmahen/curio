@@ -544,8 +544,24 @@ playlist.
 Rewrite the goal: keep the learner's words and aim first, then after a colon name the 4 to 8 \
 ideas or skills the goal needs that the sources teach, in the order a learner meets them, \
 in short plain phrases. Keep any way the goal asks for them (for example "from the math up" \
-or "in code"). Don't add ideas the sources don't teach or the goal doesn't need. At most 40 \
-words. If the goal already names its ideas, return it unchanged."""
+or "in code").
+- Name ideas for every part of the goal, not only the part most sources teach: for "web \
+development, from HTML to running a site", hosting and deployment belong in it as much as \
+the page code most courses spend their time on.
+- If the goal already has a colon, add the ideas to its own words with commas; never write \
+a second colon.
+- Don't add ideas the sources don't teach or the goal doesn't need. At most 40 words. If the \
+goal already names its ideas, return it unchanged."""
+
+
+CURRICULUM_LEVEL_SYSTEM = """You are Curio, an expert teacher putting a learner's courses and \
+videos in order for a curriculum. Order them for someone new to the subject: introductions and \
+overviews first, then the foundations, then advanced and applied material. Judge from the \
+titles and descriptions. Return every id once."""
+
+
+def curriculum_level_user(*, sources: str, ids: list[str]) -> str:
+    return f"Sources:\n{sources}\n\nReturn these ids from introductory to advanced: {', '.join(ids)}."
 
 
 def curriculum_goal_user(*, goal: str, sources: str) -> str:

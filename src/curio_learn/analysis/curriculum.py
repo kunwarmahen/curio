@@ -408,6 +408,33 @@ class FullerGoalOut(BaseModel):
     goal: str
 
 
+class LevelOrderOut(BaseModel):
+    order: list[str]
+
+
+def level_order(provider: LLMProvider, sources: Sequence[str], *, model: str, retries: int = 2) -> list[int]:
+    """The indexes of `sources` (one description each) from introductory to advanced.
+    A curriculum keeps its sources' order unless a lecture needs what another teaches,
+    and that order was the library's list (courses before videos): MIT's "Introduction
+    to Deep Learning" came 34th of 35, after a whole course on agents. Ids the model
+    leaves out keep their place after the ones it gives."""
+    short = {f"s{i}": i for i in range(1, len(sources) + 1)}
+    text = "\n".join(f"[s{i}] {d}" for i, d in enumerate(sources, 1))
+    out = generate_structured(
+        provider,
+        LevelOrderOut,
+        model=model,
+        system=prompts.CURRICULUM_LEVEL_SYSTEM,
+        user=prompts.curriculum_level_user(sources=text, ids=list(short)),
+        max_tokens=20 * len(sources) + 200,
+        retries=retries,
+        task="curriculum[level order]",
+        temperature=0.0,
+    )
+    got = [short[k] - 1 for k in dict.fromkeys(x.strip().strip("[]").lower() for x in out.order) if k in short]
+    return got + [i for i in range(len(sources)) if i not in got]
+
+
 def fuller_goal(provider: LLMProvider, *, goal: str, sources: str, model: str, retries: int = 2) -> str:
     """The learner's goal with the ideas it needs named, from what the `sources` teach
     (their titles and key concepts). A curriculum's spine is checked against the ideas
@@ -424,7 +451,18 @@ def fuller_goal(provider: LLMProvider, *, goal: str, sources: str, model: str, r
         task="curriculum[fuller goal]",
         temperature=0.0,
     )
-    return " ".join(out.goal.split()) or goal
+    return one_colon(goal, " ".join(out.goal.split()) or goal)
+
+
+def one_colon(goal: str, fuller: str) -> str:
+    """`fuller` with the ideas joined by a dash when the goal already had its colon: the
+    model wrote "Understand generative AI: from neural networks to LLM agents: neural
+    networks, ..." even when told not to."""
+    goal = " ".join(goal.split())
+    rest = fuller[len(goal) :].lstrip()
+    if ":" in goal and fuller.startswith(goal) and rest.startswith(":"):
+        return f"{goal} — {rest[1:].lstrip()}"
+    return fuller
 
 
 def suggest_sources(

@@ -3,11 +3,14 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from curio_learn.analysis.course import other_goal_warning, section_key
 from curio_learn.analysis.curriculum import (
     Placed,
     Source,
     concept_tokens,
+    level_order,
     matches,
+    one_colon,
     order_sections,
     order_sources,
     outside_needs,
@@ -126,6 +129,41 @@ def test_create_order_and_build_a_curriculum(service):
         service.set_curriculum(cid, order="random")
     with pytest.raises(KeyError):
         service.set_curriculum(course_id, order="sections")  # a plain course
+
+
+def test_sources_go_from_introductory_to_advanced(service):
+    course_id, a, b, c = _library(service)
+    sources = [CurriculumSource(kind="course", id=course_id), CurriculumSource(kind="video", id=c)]
+    service.llm.level = ["s2", "s1"]  # the video is the introduction
+    cid = service.create_curriculum("Build agents", sources)
+    assert [lec.video_id for lec in service.course(cid).lectures] == [VIDS[2], VIDS[0], VIDS[1]]
+    service.llm.level = ["s9"]  # nothing usable: the order given
+    cid = service.create_curriculum("Build agents too", sources)
+    assert [lec.video_id for lec in service.course(cid).lectures] == VIDS
+
+
+def test_level_order_reads_what_the_model_wrote():
+    llm = FakeLLM()
+    llm.level = ["[S3]", "s1", "s3", "s7"]  # brackets, a repeat, an unknown id; s2 left out
+    assert level_order(llm, ["a", "b", "c"], model="m") == [2, 0, 1]
+
+
+def test_a_fuller_goal_keeps_one_colon():
+    goal = "Generative AI: from networks to agents"
+    assert one_colon(goal, goal + ": backprop, transformers") == goal + " — backprop, transformers"
+    assert one_colon("Build agents", "Build agents: tool use") == "Build agents: tool use"
+
+
+def test_cited_section_ids_are_found_in_whole_outline_lines():
+    assert section_key("L12.S06 [10:56] Interpreting the Gradient Vector") == "L12.S06"
+    assert section_key("l3.s5") == "L3.S05"
+    assert section_key(" S04 ") == "S04"  # no lecture: as written
+
+
+def test_lectures_for_another_goal_get_one_warning():
+    assert other_goal_warning(["Lecture 1"]).startswith("Lecture 1 was analyzed for another goal")
+    many = other_goal_warning([f"Lecture {i}" for i in range(1, 12)])
+    assert many.startswith("11 lectures") and "Lecture 3 and 8 more" in many
 
 
 def test_suggesting_sources_for_a_goal(service):

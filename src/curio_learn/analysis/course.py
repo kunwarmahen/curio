@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -377,7 +378,7 @@ def write_checklist(
     )
     points, dropped = [], 0
     for p in out.points[:12]:
-        keys = list(dict.fromkeys(k.strip().upper().replace(" ", "") for k in p.sections))
+        keys = list(dict.fromkeys(section_key(k) for k in p.sections))
         refs = [by_key[k] for k in keys if k in by_key][:3]
         text = " ".join(p.text.split())
         if not refs or not text:
@@ -393,6 +394,26 @@ def write_checklist(
             )
         )
     return points, dropped
+
+
+_KEY = re.compile(r"L\s*(\d+)\s*\.\s*S\s*(\d+)", re.I)
+
+
+def section_key(text: str) -> str:
+    """The section id a model cited ("L3.S05"), wherever it is in what it wrote: on a
+    35-lecture curriculum the model copied whole outline lines ("L12.S06 [10:56]
+    Interpreting the Gradient Vector") and the checklist dropped 8 of 12 points."""
+    m = _KEY.search(text)
+    return f"L{int(m[1])}.S{int(m[2]):02d}" if m else text.strip().upper()
+
+
+def other_goal_warning(names: list[str]) -> str:
+    """One line for the lectures analyzed for another goal, not one per lecture: a
+    35-lecture curriculum listed 11."""
+    if len(names) == 1:
+        return f"{names[0]} was analyzed for another goal; its sections are scored for that goal."
+    shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+    return f"{len(names)} lectures were analyzed for another goal ({shown}); their sections are scored for it."
 
 
 def goal_score(score: float, fit: str | None, share: float = GOAL_SHARE) -> float:
@@ -474,7 +495,7 @@ def rate_goal_fit(
             continue
         wanted = set(ids)
         for r in out.ratings:
-            key = r.section.strip().upper().replace(" ", "")
+            key = section_key(r.section)
             if key in wanted and key not in fits:
                 fits[key] = r.fit
     return fits, sum(it.key not in fits for it in items)
@@ -574,7 +595,7 @@ def _spine_ideas(out: list[SpineIdeaOut], known: set[str], used: set[str]) -> li
     ideas = []
     for idea in out:
         keys = []
-        for k in (k.strip().upper().replace(" ", "") for k in idea.sections):
+        for k in (section_key(k) for k in idea.sections):
             if k in known and k not in used:
                 used.add(k)
                 keys.append(k)
@@ -588,7 +609,7 @@ def _named(out: list[SpineIdeaOut], ideas: list[tuple[bool, list[str]]]) -> list
     names = {}
     for idea in out:
         for k in idea.sections:
-            names.setdefault(k.strip().upper().replace(" ", ""), idea.idea)
+            names.setdefault(section_key(k), idea.idea)
     return [(names.get(keys[0], ""), keys) for _, keys in ideas]
 
 
@@ -817,9 +838,9 @@ def build_course_plan(
     seen = {k for k, r in ref.items() if r in watched and k not in required}
     shared = learner_brief(prefs)
     goals = {lec.analysis.preferences.cache_key() for lec in lectures}
-    for lec in lectures:
-        if lec.analysis.preferences.cache_key() != prefs.cache_key():
-            warnings.append(f"{lec.name} was analyzed for another goal; its sections are scored for that goal.")
+    other = [lec.name for lec in lectures if lec.analysis.preferences.cache_key() != prefs.cache_key()]
+    if other:
+        warnings.append(other_goal_warning(other))
     if len(goals) > 1:
         log.info("Course %s mixes %d goals", course_id, len(goals))
 

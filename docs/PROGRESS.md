@@ -1153,15 +1153,54 @@ ReAct left and nothing said why.
   agents", the suggestion named their ideas (tokenization, self-attention, RLHF, LoRA,
   …): it follows the sources, so it fits the goal only as well as the sources do.
 
+### The checklist stays course-wide (2026-12-02)
+- Tried: the checklist outline marked the playlist's sections and the prompt asked for
+  at least two thirds of the points from them. Real builds on a copy of the live
+  database, points in the playlist: deep learning 1 of 12 at 1 hour (1 before), 6 of
+  11 at 3 hours (6 of 10); CS329Z 7 of 12 at 1 hour (6–8), 10 of 12 at 3 hours
+  (10–11). The 1-hour deep-learning playlist is mostly 3Blue1Brown's math, which
+  teaches no pitfalls; they sit in Karpathy's coding lectures (`+=` for gradients,
+  batch norm's eval mode, attention's scaling), so forcing points from the playlist
+  would only make them weaker. Discarded. The page already marks a point "Not in your
+  course playlist" with a button to play its section: a detour worth taking.
+
+### A curriculum of unrelated courses (2026-12-02)
+- Tried on a copy of the live database: 35 lectures from five teachers (Karpathy's Zero
+  to Hero, 3Blue1Brown's neural networks, CS329Z, four MIT 6.S191 lectures, Karpathy's
+  LLM talk) for "Understand generative AI: from neural networks to LLM agents", with
+  the goal's ideas named.
+- Found and fixed:
+  - **Order.** A curriculum kept the library's list order (courses before videos), so
+    MIT's "Introduction to Deep Learning" came 34th, after a whole course on agents. Now
+    one model call at creation orders the sources from introductory to advanced (2 s);
+    needs still move what follows. New order: 3Blue1Brown with MIT's intro, Karpathy's
+    code, MIT's generative and language-model lectures, then CS329Z.
+  - **Checklist ids.** The model copied whole outline lines ("L12.S06 [10:56]
+    Interpreting…") as section ids, and 8 of 12 points were dropped. Ids are now read
+    wherever they sit in the text (also for goal ratings and the spine). Now 12 of 12
+    kept.
+  - **Warnings.** One line for the 11 lectures analyzed for another goal, not 11.
+  - **Fuller goal.** A goal with its own colon got a second one ("…to LLM agents:
+    neural networks, …") even when the prompt said not to; the ideas now follow a dash.
+- Builds, before → after the new order:
+  - 1 hour: 17 parts, mostly Karpathy, no MIT or 3Blue1Brown → 18 parts from all five
+    teachers (3Blue1Brown 13 min, MIT 6, the image-generation video 8, Karpathy 19,
+    CS329Z 15).
+  - 3 hours: 49 parts both times; checklist points in the playlist 0 of 4 → 4 of 12.
+- Left as is:
+  - The suggested goal still leaves out image and video generation: one lecture of 35
+    teaches it, and the model goes with the rest. The learner can add it.
+  - The checklist leans on Karpathy's GPT-2 lectures (1 of 12 points in the 1-hour
+    playlist): the course-wide choice above.
+
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
 - A suggested goal follows the sources ticked, even ones that don't serve the goal.
-- The deep-learning checklist is written for the goal but its pitfalls still sit in
-  the long coding lectures: 1 of 12 points is in the 1-hour playlist.
-- The share and swap rule are now swept over two libraries, but both are the same
-  sources (CS329Z, Karpathy, 3Blue1Brown) for two goals; a curriculum of unrelated
-  courses with many outside needs is still untried.
+- A suggested goal names what most of the sources teach; a topic only one source
+  covers (image generation in the generative-AI curriculum) can be left out.
+- Level order runs only when a curriculum is made; an existing one keeps its order
+  until it is made again.
 - On hold: Curio can't find courses itself. It only suggests from the library (the
   curriculum's suggest step), and the sources for the deep-learning curriculum were
   picked by hand. Finding playlists for a goal (a yt-dlp search, ranked by the suggest

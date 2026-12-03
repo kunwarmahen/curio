@@ -632,7 +632,10 @@ with the same inputs and model is reused, and `plan_stale` says lectures changed
 5. Checklist: the course outline (ids like `L3.S05`, title, summary, concepts;
    summaries of weaker sections are dropped if it doesn't fit the context) and the
    learner brief. 8–12 points, each citing sections; points without a real section
-   are dropped, and each says whether its sections are in the course playlist. The
+   are dropped, and each says whether its sections are in the course playlist. A
+   cited id is read wherever it sits in what the model wrote (`section_key`, also for
+   goal ratings and the spine): on a 35-lecture curriculum it copied whole outline
+   lines ("L12.S06 [10:56] Interpreting…") and 8 of 12 points were dropped. The
    schema caps the list at 12 (`maxItems`, not validated; the first 12 are kept): on
    a 42-lecture curriculum the model wrote about 24 points and ran past its 2,500
    output tokens mid-JSON.
@@ -766,7 +769,12 @@ so one analyzed for another goal isn't queued again).
   counts 1, split among the sources that teach it; one lecture's five "Basic Python"s
   count once), and at least twice what the course teaches of A's. Per lecture,
   3Blue1Brown (one need each of lectures 2 and 5) never moved. A course's lectures always keep its
-  order; edges closing a cycle are dropped, weakest first. The order is the given one
+  order; edges closing a cycle are dropped, weakest first. The given order is first
+  set by level (`level_order`, at creation only): one model call orders the picked
+  sources from introductory to advanced by title and lecture titles or overview, ids
+  it leaves out keeping their place after the rest, the library's order when it fails.
+  Before it, the library's list (courses before videos) put MIT's "Introduction to Deep
+  Learning" 34th of 35, after a whole course on agents. The order is that one
   with each source's predecessors pulled in just before it, so an unneeded video keeps
   its place (picking the lowest-ranked ready source let the sleep podcast jump to
   second whenever CS329Z waited on a foundation). Matching each lecture's needs with
@@ -897,7 +905,8 @@ so one analyzed for another goal isn't queued again).
   playlist kept whatever the model's must flags said (ReAct out). One call rewrites a
   goal to name 4–8 ideas the sources teach, from each lecture's title and up to 8 key
   concepts, keeping the learner's words first and returning a goal that already names
-  its ideas unchanged. The learner sees it and decides, when planning (`Suggest a
+  its ideas unchanged. A goal with its own colon gets the ideas after a dash
+  (`one_colon`): the model wrote a second colon even when told not to. The learner sees it and decides, when planning (`Suggest a
   fuller goal`, from the sources picked) or on the curriculum's page (`Change the
   goal`). A changed goal (`set_curriculum(goal=)`) deletes the saved ratings; the plan
   key holds the goal, so the next build rates the sections again. CS329Z: "Build AI

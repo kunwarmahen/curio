@@ -18,6 +18,7 @@ from curio_learn.analysis.curriculum import (
     SemanticMatcher,
     Source,
     fuller_goal,
+    level_order,
     order_sources,
     phrases,
     source_edges,
@@ -1050,15 +1051,7 @@ class CurioService:
         candidates = self.curriculum_candidates()
         if not candidates:
             raise AnalysisError("Analyze some videos or add a course first.")
-        about = {}
-        for c in candidates:
-            if c.kind == "course":
-                data = self.repo.get_course(c.id)
-                about[c.id] = "Lectures: " + "; ".join(x["title"] for x in data["lectures"][:20])
-            else:
-                a = self.repo.get_analysis(c.id)
-                concepts = ", ".join(getattr(a, "key_concepts", [])[:10]) if a else ""
-                about[c.id] = f"{(a.overview or '')[:400] if a else ''} Key concepts: {concepts}"
+        about = {c.id: self._source_about(c.kind, c.id) for c in candidates}
         return suggest_sources(
             self.llm,
             goal=goal,
@@ -1067,6 +1060,37 @@ class CurioService:
             model=self.settings.model_for("course"),
             retries=self.settings.llm_max_retries,
         )
+
+    def _source_about(self, kind: str, source_id: str) -> str:
+        """A course's lecture titles, or a video's overview and key concepts, for a model."""
+        if kind == "course":
+            data = self.repo.get_course(source_id)
+            return "Lectures: " + "; ".join(x["title"] for x in data["lectures"][:20]) if data else ""
+        a = self.repo.get_analysis(source_id)
+        concepts = ", ".join(a.key_concepts[:10]) if a else ""
+        return f"{(a.overview or '')[:400] if a else ''} Key concepts: {concepts}"
+
+    def _by_level(self, sources: list[CurriculumSource]) -> list[CurriculumSource]:
+        """The sources from introductory to advanced (one model call); as given if it fails."""
+        if len(sources) < 2:
+            return sources
+        lines = []
+        for src in sources:
+            if src.kind == "course":
+                data = self.repo.get_course(src.id)
+                title = f"course: {data['title']}" if data else "course"
+            else:
+                a = self.repo.get_analysis(src.id)
+                title = f"video: {a.video.title}" if a else "video"
+            lines.append(f"{title}. {self._source_about(src.kind, src.id)[:500]}")
+        try:
+            order = level_order(
+                self.llm, lines, model=self.settings.model_for("course"), retries=self.settings.llm_max_retries
+            )
+        except CurioError as exc:
+            log.warning("Couldn't order the curriculum's sources by level (%s); keeping the order given", exc)
+            return sources
+        return [sources[i] for i in order]
 
     def fuller_goal(self, goal: str, sources: list[CurriculumSource]) -> str:
         """`goal` with the ideas it needs named, from what the chosen sources teach; the
@@ -1125,7 +1149,7 @@ class CurioService:
         lectures: list[dict] = []
         groups: dict[str, str] = {}
         analyses: list[VideoAnalysis] = []
-        for src in sources:
+        for src in self._by_level(sources):
             if src.kind == "course":
                 data = self.repo.get_course(src.id)
                 if data is None:
