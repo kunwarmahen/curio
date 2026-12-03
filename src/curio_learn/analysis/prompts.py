@@ -358,7 +358,11 @@ For each pair give:
 - relation:
   - "repeat": someone who has watched one would learn little new from the other: the main \
 thing each teaches is the same, at about the same depth, or one is a recap of the other. \
-Sharing one point (a term, a caveat, a mention of the same method) is not a repeat.
+Two narrow cases are repeats too: a brief preview that names what the other section later \
+teaches in full and adds nothing of its own, and the same worked example (the same task and \
+data) used to make the same point. A section that answers questions or adds details, a use or \
+a caveat is an overlap, not a repeat. Sharing one point (a term, a caveat, a mention of the \
+same method) is not a repeat.
   - "overlap": the same topic, but each teaches something the other doesn't (a different \
 method, more depth, a new example, results). Both are worth watching.
   - "different": they share words, not content.
@@ -550,6 +554,9 @@ development, from HTML to running a site", hosting and deployment belong in it a
 the page code most courses spend their time on.
 - Each source is one entry. A video on its own counts as much as a course of many lectures: \
 if it teaches a part of the goal no other source does, name that part.
+- The learner may have picked sources that don't serve the goal. Name only ideas the goal \
+itself asks for: linear algebra is not part of "build AI agents" even if a picked course \
+teaches it, and pre-training is not part of "how neural networks learn".
 - If the goal already has a colon, add the ideas to its own words with commas; never write \
 a second colon.
 - Don't add ideas the sources don't teach or the goal doesn't need. At most 40 words. If the \

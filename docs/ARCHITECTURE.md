@@ -645,7 +645,12 @@ checklist in one, 1.5–2 minutes in all. A 90-minute budget gave 19 parts (1 h 
 min, inside the 10% tolerance). Repeats found: RAG failure modes (Lectures 3 and 4),
 context engineering (2 and 6), skills (6 and 7). The first prompt also called
 "MemGPT Q&A" a repeat of "context tips" because both mention KV-cache invalidation;
-saying that one shared point isn't a repeat fixed it. Checklist claims checked
+saying that one shared point isn't a repeat fixed it. Two narrow cases are named as
+repeats (2026-12-02): a brief preview of what another section teaches in full
+(Toolformer, Lectures 1 and 4) and the same worked example making the same point
+(ReAct on HotpotQA, 1 and 6), while a Q&A or a section adding a use or caveat stays an
+overlap (a looser wording also made skills, 6 and 7, a repeat). Verdicts aren't cached:
+the next build uses the prompt. Checklist claims checked
 against the transcripts (reader accuracy saturating after 10–20 documents; memory
 agents scoring worst on MemoryArena) were in the lectures.
 

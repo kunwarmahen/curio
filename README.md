@@ -302,7 +302,7 @@ rating can only follow what the goal says. Once you've ticked the courses and vi
 **Suggest a fuller goal** names the ideas from what they teach ("Build AI agents: LLM
 fundamentals, ReAct reasoning, tool use, RAG, memory, …"). Each course or video counts
 once, however many lectures it has, so a topic only one video covers still gets
-named. Press **Use it** to take it, or edit it first. On a curriculum's page, **Change the goal** does the same for a
+named, and what a ticked source teaches beyond your goal is left out. Press **Use it** to take it, or edit it first. On a curriculum's page, **Change the goal** does the same for a
 curriculum you already have. A new goal is rated again on the next build: a few
 minutes with a local model on a large curriculum.
 

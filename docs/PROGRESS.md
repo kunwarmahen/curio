@@ -1215,10 +1215,34 @@ ReAct left and nothing said why.
   with MIT's intro, Karpathy, MIT's generative and language-model lectures, CS329Z.
   Checked in a browser: the button, its "Ordering…" state, no console errors.
 
+### Off-goal sources, repeats, the checklist again (2026-12-02)
+- **Suggested goal with off-goal sources.** Weighing each source once made an off-goal
+  pick count more: "Build AI agents" with Essence of linear algebra ticked got "linear
+  algebra foundations"; "Understand how neural networks learn" with CS329Z and the LLM
+  talk got pre-training and fine-tuning. The prompt now names only ideas the goal asks
+  for. Both are clean; "Deep learning from the math up" keeps linear algebra, the
+  generative-AI goal is unchanged, and two goals the prompt doesn't mention leaked
+  nothing ("Learn how LLM agents use tools" with a CNN video and 3Blue1Brown; "Understand
+  image generation" with CS329Z and RL).
+- **Repeats.** The two borderline pairs from the CS329Z hand check (Toolformer preview
+  in Lecture 1, the ReAct/HotpotQA example in Lectures 1 and 6) are now named repeat
+  cases. A looser wording also turned skills (6 and 7, a real overlap) into a repeat;
+  the kept wording says a Q&A or a section adding a use or caveat is an overlap. CS329Z,
+  60 pairs: repeats 0 → exactly those 2. Karpathy's course: 11 → 10 (the training loop
+  vs. AdamW in Lecture 10, now an overlap, which it is); 3Blue1Brown: 5 → the same 5.
+- **Checklist, second try, discarded.** The model wrote up to 16 points and code kept
+  12, at most 2 per lecture, playlist points first. On the generative-AI curriculum it
+  ignored "spread across the course" and drew all 16 from Lectures 21–24, so the cap
+  left 8 (0 in the 1-hour playlist, 2 in the 3-hour one); deep learning overflowed the
+  32k context with the larger output; CS329Z 7 of 10 (as before). The checklist stays
+  as it was: points worth a detour, each with a button to play its section.
+- **Notes adding a detail.** Left as is: the prompts already forbid outside facts twice,
+  the 120-item check found no unsupported main point, and a verifier was rejected
+  before (it strips correct content, about a minute per video).
+
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
-- A suggested goal follows the sources ticked, even ones that don't serve the goal.
 - On hold: Curio can't find courses itself. It only suggests from the library (the
   curriculum's suggest step), and the sources for the deep-learning curriculum were
   picked by hand. Finding playlists for a goal (a yt-dlp search, ranked by the suggest
@@ -1230,12 +1254,8 @@ ReAct left and nothing said why.
   library where it matters would reopen it.
 - The knapsack values a section by √minutes below the top sections; whether √ is the
   right curve hasn't been tested with a learner.
-- Repeat verdicts were checked by hand on CS329Z (temperature 0, no repeats): 6 of 7
-  pairs read are right (context management L2/L6, skills L6/L7, structured output
-  L2/L5, MCP L1/L4 and harnesses L5/L6 are real overlaps). Two lean to repeat: a
-  preview of a later lecture (Toolformer L1 → L4; neither in the playlist), and the
-  same worked example making the same point (ReAct on HotpotQA, L1 and L6; both in the
-  playlist, about 2 minutes twice). The prompt was left alone: a stricter rule risks
-  dropping real overlaps.
+- On a mixed library the checklist leans on the lectures richest in pitfalls (1 of 12
+  points in the generative-AI 1-hour playlist); two fixes tried and discarded, see
+  2026-12-02.
 - About 1 in 6 notes, cards and quiz answers adds a small detail its section doesn't say
   (nearly always true background); left as is, see 2026-11-25.
