@@ -548,6 +548,8 @@ or "in code").
 - Name ideas for every part of the goal, not only the part most sources teach: for "web \
 development, from HTML to running a site", hosting and deployment belong in it as much as \
 the page code most courses spend their time on.
+- Each source is one entry. A video on its own counts as much as a course of many lectures: \
+if it teaches a part of the goal no other source does, name that part.
 - If the goal already has a colon, add the ideas to its own words with commas; never write \
 a second colon.
 - Don't add ideas the sources don't teach or the goal doesn't need. At most 40 words. If the \

@@ -903,10 +903,14 @@ so one analyzed for another goal isn't queued again).
 - **A fuller goal** (`fuller_goal` in `analysis/curriculum.py`): the spine's second
   look checks the ideas a goal names, and "Build AI agents" names none, so its 1-hour
   playlist kept whatever the model's must flags said (ReAct out). One call rewrites a
-  goal to name 4–8 ideas the sources teach, from each lecture's title and up to 8 key
-  concepts, keeping the learner's words first and returning a goal that already names
-  its ideas unchanged. A goal with its own colon gets the ideas after a dash
-  (`one_colon`): the model wrote a second colon even when told not to. The learner sees it and decides, when planning (`Suggest a
+  goal to name 4–8 ideas the sources teach, from one entry per source (a course's
+  title, lecture titles and up to 12 ideas, two per lecture; a video's title and up to 8
+  key concepts; a saved curriculum's lectures grouped back by `groups`). One line per
+  lecture let CS329Z's ten agent lectures outvote MIT's one generative-models video,
+  and the suggestion left image generation out. It keeps the learner's words first and
+  returns a goal that already names its ideas unchanged. A goal with its own colon gets
+  the ideas after a dash (`one_colon`): the model wrote a second colon even when told
+  not to. The learner sees it and decides, when planning (`Suggest a
   fuller goal`, from the sources picked) or on the curriculum's page (`Change the
   goal`). A changed goal (`set_curriculum(goal=)`) deletes the saved ratings; the plan
   key holds the goal, so the next build rates the sections again. CS329Z: "Build AI

@@ -1188,17 +1188,28 @@ ReAct left and nothing said why.
     CS329Z 15).
   - 3 hours: 49 parts both times; checklist points in the playlist 0 of 4 → 4 of 12.
 - Left as is:
-  - The suggested goal still leaves out image and video generation: one lecture of 35
-    teaches it, and the model goes with the rest. The learner can add it.
+  - The suggested goal still left out image and video generation (fixed next, below).
   - The checklist leans on Karpathy's GPT-2 lectures (1 of 12 points in the 1-hour
     playlist): the course-wide choice above.
+
+### A suggested goal weighs each source once (2026-12-02)
+- The suggested goal was built from one line per lecture, so on the generative-AI
+  curriculum CS329Z's ten agent lectures outvoted MIT's one generative-models video and
+  image generation was left out. Now each course or video is one entry (a course's
+  title, lecture titles and up to 12 ideas; a video's title and ideas), and the prompt
+  says a lone video counts as much as a course.
+- On a copy of the live database, all four suggestions now name generative models,
+  where none did before: "Understand generative AI: from neural networks to LLM agents
+  — neural network fundamentals, backpropagation, sequence modeling, transformers,
+  generative models, LLM training, and AI agent design"; "Generative AI" alone gets
+  them too; the same for a saved curriculum. CS329Z's "Build AI agents" still names
+  its ideas (context engineering, RAG, tool calling, design patterns, memory,
+  multi-agent systems, evaluation).
 
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
 - A suggested goal follows the sources ticked, even ones that don't serve the goal.
-- A suggested goal names what most of the sources teach; a topic only one source
-  covers (image generation in the generative-AI curriculum) can be left out.
 - Level order runs only when a curriculum is made; an existing one keeps its order
   until it is made again.
 - On hold: Curio can't find courses itself. It only suggests from the library (the

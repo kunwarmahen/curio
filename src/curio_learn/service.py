@@ -1098,14 +1098,15 @@ class CurioService:
         goal = goal.strip()
         if not goal:
             raise AnalysisError("Say what you want to learn.")
-        videos: list[tuple[str, str]] = []
+        blocks: list[tuple[str, list[tuple[str, str]]]] = []
         for src in sources:
             if src.kind == "course":
                 data = self.repo.get_course(src.id)
-                videos += [(x["video_id"], x.get("title", "")) for x in data["lectures"]] if data else []
+                if data:
+                    blocks.append((data["title"], [(x["video_id"], x.get("title", "")) for x in data["lectures"]]))
             elif (a := self.repo.get_analysis(src.id)) is not None:
-                videos.append((a.video.video_id, a.video.title))
-        return self._fuller_goal(goal, videos)
+                blocks.append(("", [(a.video.video_id, a.video.title)]))
+        return self._fuller_goal(goal, blocks)
 
     def fuller_curriculum_goal(self, course_id: str, goal: str = "") -> str:
         """A curriculum's goal (or `goal`, being edited) with its ideas named, from its lectures."""
@@ -1114,20 +1115,47 @@ class CurioService:
         if data is None or cur is None:
             raise KeyError(course_id)
         goal = goal.strip() or cur["goal"]
-        return self._fuller_goal(goal, [(x["video_id"], x.get("title", "")) for x in data["lectures"]])
+        blocks: list[tuple[str, list[tuple[str, str]]]] = []
+        where: dict[str, int] = {}  # a course's block
+        for x in data["lectures"]:
+            lec = (x["video_id"], x.get("title", ""))
+            group = cur["groups"].get(x["video_id"], "")
+            if not group:
+                blocks.append(("", [lec]))
+            elif group in where:
+                blocks[where[group]][1].append(lec)
+            else:
+                where[group] = len(blocks)
+                course = self.repo.get_course(group)
+                blocks.append((course["title"] if course else "A course", [lec]))
+        return self._fuller_goal(goal, blocks)
 
-    def _fuller_goal(self, goal: str, videos: list[tuple[str, str]]) -> str:
+    def _fuller_goal(self, goal: str, blocks: list[tuple[str, list[tuple[str, str]]]]) -> str:
+        """One entry per source (a course's title, lecture titles and ideas; a video's title
+        and ideas), so a lone video weighs as much as a course: one line per lecture let
+        ten agent lectures outvote MIT's one on generative models, and the goal left
+        image generation out."""
+        videos = [v for _, lecs in blocks for v, _ in lecs]
         if not videos:
             raise AnalysisError("Pick the courses and videos first.")
         done = {}
-        for r in self.repo.analyses_for_videos([v for v, _ in videos]):
+        for r in self.repo.analyses_for_videos(videos):
             if r["status"] == AnalysisStatus.DONE and r["video_id"] not in done:
                 done[r["video_id"]] = r["id"]  # newest first
         lines = []
-        for video_id, title in videos:
-            a = self.repo.get_analysis(done[video_id]) if video_id in done else None
-            concepts = ", ".join(a.key_concepts[:8]) if a else ""
-            lines.append(f"- {a.video.title if a else title}" + (f": {concepts}" if concepts else ""))
+        for course, lecs in blocks:
+            analyses = [self.repo.get_analysis(done[v]) if v in done else None for v, _ in lecs]
+            if not course:
+                a, title = analyses[0], lecs[0][1]
+                concepts = ", ".join(a.key_concepts[:8]) if a else ""
+                lines.append(f"- Video: {a.video.title if a else title}" + (f". Ideas: {concepts}" if concepts else ""))
+                continue
+            titles = "; ".join((a.video.title if a else t)[:70] for a, (_, t) in zip(analyses, lecs, strict=True))
+            ideas = list(dict.fromkeys(c for a in analyses if a for c in a.key_concepts[:2]))[:12]
+            lines.append(
+                f"- Course: {course} ({len(lecs)} lectures: {titles})"
+                + (f". Ideas: {', '.join(ideas)}" if ideas else "")
+            )
         return fuller_goal(
             self.llm,
             goal=goal,

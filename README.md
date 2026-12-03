@@ -300,8 +300,9 @@ linear algebra, how neural networks learn, and building them in code" gets each 
 those checked, while "Build AI agents" leaves the choice of ideas to the model. The
 rating can only follow what the goal says. Once you've ticked the courses and videos,
 **Suggest a fuller goal** names the ideas from what they teach ("Build AI agents: LLM
-fundamentals, ReAct reasoning, tool use, RAG, memory, …"); press **Use it** to take
-it, or edit it first. On a curriculum's page, **Change the goal** does the same for a
+fundamentals, ReAct reasoning, tool use, RAG, memory, …"). Each course or video counts
+once, however many lectures it has, so a topic only one video covers still gets
+named. Press **Use it** to take it, or edit it first. On a curriculum's page, **Change the goal** does the same for a
 curriculum you already have. A new goal is rated again on the next build: a few
 minutes with a local model on a large curriculum.
 

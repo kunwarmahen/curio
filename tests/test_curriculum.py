@@ -498,7 +498,9 @@ def test_a_fuller_goal_is_suggested_and_a_new_goal_is_rated_again(service):
         fuller = service.fuller_goal("Build agents", sources)
         assert fuller == "Build agents: tool use, memory and evaluation"
         prompt = fake.prompts[fake.calls.index("FullerGoalOut")]
-        assert prompt.count("\n- ") == 3  # one line per lecture and video, titles and concepts
+        # One entry per source, so the lone video weighs as much as the course.
+        assert prompt.count("\n- ") == 2 and "- Course: Agents course (2 lectures:" in prompt
+        assert "- Video: " in prompt
         with pytest.raises(AnalysisError):
             service.fuller_goal("  ", sources)
         r = client.post("/api/v1/curricula/fuller-goal", json={"goal": "Build agents", "sources": []})
@@ -509,6 +511,8 @@ def test_a_fuller_goal_is_suggested_and_a_new_goal_is_rated_again(service):
         assert service.goal_fits(cid)
         r = client.post(f"/api/v1/courses/{cid}/curriculum/fuller-goal", json={"goal": ""})
         assert r.json()["goal"] == fuller
+        again = fake.prompts[len(fake.calls) - 1 - fake.calls[::-1].index("FullerGoalOut")]
+        assert again.count("\n- ") == 2 and "- Course: Agents course (2 lectures:" in again
         # The same goal changes nothing; a new one drops the ratings and renames a course
         # named after the goal, and the next build rates the sections again.
         service.set_curriculum(cid, goal=" Build agents ")
