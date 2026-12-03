@@ -468,6 +468,7 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
   const parts = custom && useMine ? custom : plan.parts
   const total = parts.reduce((n, p) => n + p.duration_s, 0)
   const [tab, setTab] = useState<CourseTab>(plan.checklist.length ? 'miss' : 'ask')
+  const missGoal = course.curriculum?.goal || course.preferences.custom_objective // a curriculum's own goal
   const repeatCount = plan.pairs ? plan.pairs.filter((p) => p.relation === 'repeat').length : plan.repeats.length
   const lectures = useMemo(() => new Map(course.lectures.map((l) => [l.position, l])), [course.lectures])
   const [firstVideo] = useState(parts[0]?.video_id ?? '')
@@ -800,8 +801,8 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
 <section className="course__section" aria-labelledby="miss-heading">
           <h2 id="miss-heading" className="visually-hidden">Easy to miss</h2>
           <p className="muted">
-            {course.preferences.custom_objective
-              ? `Points from the course that matter for your goal, “${course.preferences.custom_objective}”.`
+            {missGoal
+              ? `Points from the course that matter for your goal, “${missGoal}”.`
               : 'Points from the course that are easy to miss.'}{' '}
             Each links to where a lecture teaches it.
           </p>

@@ -1240,6 +1240,11 @@ ReAct left and nothing said why.
   the 120-item check found no unsupported main point, and a verifier was rejected
   before (it strips correct content, about a minute per video).
 
+### Easy to miss names the curriculum's goal (2026-12-03)
+- The checklist tab's lead line quoted the course's analysis goal; on a curriculum it
+  now quotes the curriculum's goal, which the points are picked for. Checked in a
+  browser on the generative-AI curriculum.
+
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
