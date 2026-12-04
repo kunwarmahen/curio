@@ -86,6 +86,14 @@ class Settings(BaseSettings):
     # so they're ready in the morning (skipped if someone starts using the GPU).
     queue_prepare: bool = True
 
+    # --- Finding courses on YouTube ---------------------------------------------
+    # YouTube blocks a computer that makes very many requests, so finding courses is kept
+    # light: searches a day, how long a goal's results are reused, and a pause between
+    # lectures when a course's lectures are checked and queued.
+    youtube_searches_per_day: int = 10
+    youtube_search_cache_days: int = 7
+    import_pause_s: float = 2.0
+
     # --- Transcripts -----------------------------------------------------------
     transcript_languages: str = "en,en-US,en-GB"
 

@@ -404,6 +404,51 @@ class PicksOut(BaseModel):
     picks: list[PickOut]
 
 
+class FoundPickOut(BaseModel):
+    id: str
+    reason: str
+
+
+class FoundOut(BaseModel):
+    picks: list[FoundPickOut]  # best first; only the ones worth adding
+
+
+def rank_found(
+    provider: LLMProvider,
+    *,
+    goal: str,
+    found: Sequence[str],
+    library: Sequence[str],
+    model: str,
+    retries: int = 2,
+) -> list[tuple[int, str]]:
+    """Which of `found` (one description per YouTube result) are worth adding for `goal`,
+    best first, each with a reason: indexes into `found`. `library` is what the learner
+    already has, so a copy of it isn't suggested again."""
+    short = {f"r{i}": i - 1 for i in range(1, len(found) + 1)}
+    out = generate_structured(
+        provider,
+        FoundOut,
+        model=model,
+        system=prompts.CURRICULUM_FIND_SYSTEM,
+        user=prompts.curriculum_find_user(
+            goal=goal,
+            found="\n".join(f"[r{i}] {d}" for i, d in enumerate(found, 1)),
+            library="\n".join(f"- {x}" for x in library) or "(nothing yet)",
+        ),
+        max_tokens=60 * len(found) + 300,
+        retries=retries,
+        task="curriculum[find]",
+        temperature=0.0,
+    )
+    picks: dict[int, str] = {}
+    for p in out.picks:
+        i = short.get(p.id.strip().strip("[]").lower())
+        if i is not None and i not in picks:
+            picks[i] = " ".join(p.reason.split())
+    return list(picks.items())
+
+
 class FullerGoalOut(BaseModel):
     goal: str
 

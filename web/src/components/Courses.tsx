@@ -5,6 +5,7 @@ import {
   type Course,
   type CurriculumCandidate,
   type CurriculumOrder,
+  type CurriculumSource,
   type RecentVideo,
 } from '../api'
 import { duration, shortTitle } from '../format'
@@ -115,6 +116,14 @@ export function CourseList({ courses, recent }: { courses: Course[]; recent: Rec
   )
 }
 
+const isFound = (c: CurriculumCandidate) => c.kind === 'youtube_playlist' || c.kind === 'youtube_video'
+
+function youtubeUrl(c: CurriculumCandidate): string {
+  return c.kind === 'youtube_playlist'
+    ? `https://www.youtube.com/playlist?list=${encodeURIComponent(c.id)}`
+    : `https://www.youtube.com/watch?v=${encodeURIComponent(c.id)}`
+}
+
 /** A curriculum: one goal across courses and videos from the library. Curio suggests
  *  what to include; the learner confirms and picks how it's ordered. */
 function PlanCurriculum() {
@@ -123,7 +132,7 @@ function PlanCurriculum() {
   const [order, setOrder] = useState<CurriculumOrder>('lectures')
   const [cands, setCands] = useState<CurriculumCandidate[] | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [busy, setBusy] = useState<'' | 'suggest' | 'list' | 'make' | 'goal'>('')
+  const [busy, setBusy] = useState<'' | 'suggest' | 'list' | 'make' | 'goal' | 'find'>('')
   const [err, setErr] = useState('')
   const [fuller, setFuller] = useState('')
 
@@ -141,6 +150,22 @@ function PlanCurriculum() {
       setBusy('')
     }
   }
+  // Found on YouTube: listed above the library, not ticked (ticking one queues a whole course).
+  const find = async () => {
+    setBusy('find')
+    setErr('')
+    try {
+      const found = await api.findCurriculum(goal)
+      const library = (cands ?? (await api.curriculumCandidates())).filter((c) => !isFound(c))
+      setCands([...found, ...library])
+      if (!cands) setPicked(new Set())
+      if (!found.length) setErr('YouTube had nothing worth adding for this goal.')
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Could not search YouTube.')
+    } finally {
+      setBusy('')
+    }
+  }
   const toggle = (k: string, on: boolean) =>
     setPicked((prev) => {
       const next = new Set(prev)
@@ -148,7 +173,11 @@ function PlanCurriculum() {
       else next.delete(k)
       return next
     })
-  const chosen = () => (cands ?? []).filter((c) => picked.has(key(c))).map((c) => ({ kind: c.kind, id: c.id }))
+  const chosen = (): CurriculumSource[] =>
+    (cands ?? [])
+      .filter((c) => picked.has(key(c)))
+      .map((c) => (isFound(c) ? { kind: c.kind, id: c.id, title: c.title, duration_s: c.duration_s } : { kind: c.kind, id: c.id }))
+  const foundPicked = (cands ?? []).some((c) => isFound(c) && picked.has(key(c)))
   const suggestGoal = async () => {
     setBusy('goal')
     setErr('')
@@ -182,7 +211,8 @@ function PlanCurriculum() {
         Say what you want to learn. Curio suggests courses and videos from your library, you choose, and it puts them in
         the order they build on each other: one playlist that leaves out repeats and what you've already watched.
         The playlist is picked for this goal, so name the ideas you want and how (for example “deep learning from the
-        math up: linear algebra, how networks learn, building them in code”).
+        math up: linear algebra, how networks learn, building them in code”). <strong>Find on YouTube</strong> looks
+        for courses and lectures you don't have yet.
       </p>
       <div className="courses__group-row">
         <label className="visually-hidden" htmlFor="curriculum-goal">
@@ -206,6 +236,9 @@ function PlanCurriculum() {
         <button type="button" className="button-quiet" disabled={!!busy} onClick={() => load('list')}>
           {busy === 'list' ? 'Loading…' : 'Pick them myself'}
         </button>
+        <button type="button" className="button-quiet" disabled={!!busy || !goal.trim()} onClick={find}>
+          {busy === 'find' ? 'Searching YouTube…' : 'Find on YouTube'}
+        </button>
       </div>
       {cands && (
         <>
@@ -223,13 +256,28 @@ function PlanCurriculum() {
                     />
                     <span>
                       {c.kind === 'course' ? 'Course: ' : ''}
-                      {shortTitle(c.title)} <span className="muted">{c.detail}</span>
+                      {c.kind === 'youtube_playlist' && 'On YouTube, course: '}
+                      {c.kind === 'youtube_video' && 'On YouTube: '}
+                      {isFound(c) ? (
+                        <a href={youtubeUrl(c)} target="_blank" rel="noreferrer">
+                          {shortTitle(c.title)}
+                        </a>
+                      ) : (
+                        shortTitle(c.title)
+                      )}{' '}
+                      <span className="muted">{c.detail}</span>
                       {c.reason && <span className="curriculum__reason">{c.reason}</span>}
                     </span>
                   </label>
                 </li>
               ))}
             </ul>
+          )}
+          {foundPicked && (
+            <p className="hint">
+              What you picked from YouTube joins your library, and its lectures are queued for tonight's analysis. The
+              curriculum fills in as they're analyzed.
+            </p>
           )}
           <div className="curriculum__goal-help">
             <button

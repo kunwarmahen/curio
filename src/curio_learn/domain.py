@@ -621,19 +621,22 @@ class CurriculumInfo(BaseModel):
 
 
 class CurriculumSource(BaseModel):
-    kind: Literal["course", "video"]
-    id: str  # a course id, or a video's analysis id
+    kind: Literal["course", "video", "youtube_playlist", "youtube_video"]
+    id: str  # a course id, a video's analysis id, or (found on YouTube) a playlist or video id
+    title: str = ""  # found on YouTube: what to call it until it's imported
+    duration_s: float = 0.0
 
 
 class CurriculumCandidate(BaseModel):
     """A course or video Curio could put in a curriculum, for the learner to confirm."""
 
-    kind: Literal["course", "video"]
-    id: str
+    kind: Literal["course", "video", "youtube_playlist", "youtube_video"]
+    id: str  # found on YouTube (youtube_*): the playlist or video id
     title: str
     detail: str = ""  # "10 lectures", or the channel and length
     suggested: bool = False
     reason: str = ""
+    duration_s: float = 0.0
 
 
 class CourseSectionChoice(BaseModel):

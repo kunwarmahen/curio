@@ -60,6 +60,7 @@ curio/
 │   │   ├── url.py            YouTube URL → 11-char video id
 │   │   ├── metadata.py       MetadataProvider protocol + yt-dlp impl (no download)
 │   │   ├── playlist.py       YouTube playlists (courses) via yt-dlp, flat; lecture order
+│   │   ├── search.py         SearchProvider protocol + yt-dlp search (playlists, long videos)
 │   │   └── transcripts.py    TranscriptProvider protocol + youtube-transcript-api impl
 │   ├── processing/
 │   │   └── normalize.py      cue cleanup, de-overlap, merge into timestamped blocks
@@ -214,6 +215,7 @@ invent a timestamp: code converts the numbers to the original cue times.
 | `POST` | `/courses` | `{url, preferences}` → `202 {course_id}`: a course from a YouTube playlist (the same playlist and goal reuse the course). Its lectures are checked and queued in a background thread beside the job worker |
 | `GET`  | `/curricula/candidates` | `CurriculumCandidate[]`: every course (not curricula) and analyzed video outside them; no model call |
 | `POST` | `/curricula/suggest` | `{goal}` → the candidates with `suggested` and `reason` (one model call) |
+| `POST` | `/curricula/find` | `{goal}` → `CurriculumCandidate[]` found on YouTube (`youtube_playlist` / `youtube_video`, id = the YouTube id): two searches, the top playlists' lecture lists, one model call; saved per goal for `CURIO_YOUTUBE_SEARCH_CACHE_DAYS`; `400` past `CURIO_YOUTUBE_SEARCHES_PER_DAY`, `429` when YouTube limits requests |
 | `POST` | `/curricula` | `{goal, title?, sources: [{kind: course\|video, id}], order: lectures\|sections}` → `201 {course_id}`: a curriculum, ordered by what builds on what |
 | `POST` | `/curricula/fuller-goal` | `{goal, sources}` → `{goal}`: the goal with the ideas it needs named, from the sources' titles and key concepts (one model call; `400` with no sources) |
 | `POST` | `/courses/{id}/curriculum/fuller-goal` | `{goal}` (`""` for the saved one) → `{goal}`, from the curriculum's lectures |
@@ -737,7 +739,28 @@ plan, pins, watched marks, Ask and practice all work unchanged. Its scoring goal
 the one most of its analyses were made with; nothing is re-analyzed. Lectures with no
 analysis at all (`curriculum_missing`) are queued with that goal in the background, as
 an imported course's are (`queue_course` skips every other lecture of a curriculum,
-so one analyzed for another goal isn't queued again).
+so one analyzed for another goal isn't queued again). `queue_course` waits
+`CURIO_IMPORT_PAUSE_S` between lectures and stops at the first `RateLimited`, marking
+the rest with its message: before, a block was retried once per remaining lecture.
+- **Finding sources on YouTube** (`find_curriculum`, `ingestion/search.py`,
+  `rank_found`): the goal's own words (`search_query`: before a colon or dash, 80
+  characters) are searched twice with YouTube's filters, `… course` for playlists and
+  `… lecture` for videos over 20 minutes, 15 results each (a flat search gives a
+  playlist's title and channel; a video's channel, views, length and opening lines).
+  Playlists and videos already in the library are dropped; the top 8 playlists are
+  listed (`get_playlist`, flat, `CURIO_IMPORT_PAUSE_S` apart) and kept with 3+ lectures
+  and at most 60 hours; videos under 15 minutes are dropped, 10 kept. One call ranks
+  them best first with reasons (complete courses from real teachers; no shorts,
+  clickbait, podcasts or re-uploads; nothing the library has); at most 8 playlists and
+  4 videos are shown, not ticked. If the model fails they're shown in YouTube's order.
+  Results are saved as setting `youtube_search:<hash of the query>` (reused for 7
+  days); `youtube_searches:<date>` counts searches against the daily cap, and a
+  `RateLimited` (429 or the "not a bot" check, `blocked()`, shared with playlist
+  listing) ends the search with nothing saved. Making the curriculum imports a ticked
+  playlist as a course (`_imported`: `import_course` with the default goal, then
+  `importing` off, since the curriculum queues the lectures) and adds a ticked video as
+  a lecture with no analysis; both are then queued like any missing lecture. The level
+  order and the suggested goal use a found source's title.
 - **Suggesting sources** (`suggest_sources`, one call, temperature 0): every course
   (not curricula) and every analyzed video outside them, with lecture titles or the
   overview and key concepts, under short ids (`c1`, …); the model says include or not

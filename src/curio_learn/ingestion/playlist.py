@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 from pydantic import BaseModel
 
 from curio_learn.errors import InvalidURL, RateLimited, VideoUnavailable
+from curio_learn.ingestion.search import blocked
 
 _LIST_RE = re.compile(r"^[A-Za-z0-9_-]{10,64}$")
 _LECTURE_RE = re.compile(r"\b(?:lecture|lec\.?|session|week|part|class|episode|ep\.?)\s*#?\s*(\d{1,3})\b", re.I)
@@ -81,7 +82,7 @@ class YtDlpPlaylistProvider:
                 info = ydl.extract_info(url, download=False)
         except yt_dlp.utils.DownloadError as exc:
             msg = str(exc)
-            if "429" in msg or "Too Many Requests" in msg:
+            if blocked(msg):
                 raise RateLimited("YouTube is rate-limiting requests; try again later.") from exc
             raise VideoUnavailable(f"Couldn't read this playlist: {msg.replace('ERROR: ', '')}") from exc
         entries, unavailable, seen = [], 0, set()

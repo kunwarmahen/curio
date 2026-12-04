@@ -563,6 +563,29 @@ a second colon.
 goal already names its ideas, return it unchanged."""
 
 
+CURRICULUM_FIND_SYSTEM = """You are Curio, an expert teacher finding courses and lectures on \
+YouTube for a learner's goal. You get search results: playlists (with their lecture titles) and \
+single long videos, with channel, length and views where YouTube gives them.
+
+Return the ones worth adding to the learner's curriculum, best first, each with a reason:
+- Prefer complete courses that teach the goal's subject from a real teacher: universities, \
+known experts, the makers of a tool. A playlist of full lectures beats a set of short clips.
+- Prefer recent material when the subject changes fast (AI tools, frameworks).
+- Leave out shorts, clickbait ("become a PRO", "make money"), sales pitches, news, podcasts \
+and reaction videos, compilations of other people's videos, and anything only loosely related.
+- Leave out what the learner already has (their library is listed), and a second copy of \
+the same course.
+- reason: one short sentence a learner reads: who teaches it and what it covers for the goal.
+Return at most 8 playlists and 4 videos; fewer, or none, when the results are weak."""
+
+
+def curriculum_find_user(*, goal: str, found: str, library: str) -> str:
+    return (
+        f"Goal: {goal}\n\nAlready in the library:\n{library}\n\n"
+        f"Search results:\n{found}\n\nReturn the ones worth adding, best first."
+    )
+
+
 CURRICULUM_LEVEL_SYSTEM = """You are Curio, an expert teacher putting a learner's courses and \
 videos in order for a curriculum. Order them for someone new to the subject: introductions and \
 overviews first, then the foundations, then advanced and applied material. Judge from the \

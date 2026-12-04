@@ -500,13 +500,24 @@ export interface CurriculumInfo {
 }
 
 /** A course or video Curio could put in a curriculum. */
+export type CurriculumKind = 'course' | 'video' | 'youtube_playlist' | 'youtube_video'
+
+/** A source for a new curriculum. Found on YouTube (youtube_*): its id there, with a title. */
+export interface CurriculumSource {
+  kind: CurriculumKind
+  id: string
+  title?: string
+  duration_s?: number
+}
+
 export interface CurriculumCandidate {
-  kind: 'course' | 'video'
+  kind: CurriculumKind // youtube_*: found on YouTube, imported when the curriculum is made
   id: string
   title: string
   detail: string
   suggested: boolean
   reason: string
+  duration_s: number
 }
 
 /** A section the learner can put in their own course playlist. */
@@ -654,9 +665,11 @@ export const api = {
   curriculumCandidates: () => request<CurriculumCandidate[]>('/curricula/candidates'),
   suggestCurriculum: (goal: string) =>
     request<CurriculumCandidate[]>('/curricula/suggest', { method: 'POST', body: JSON.stringify({ goal }) }),
+  findCurriculum: (goal: string) =>
+    request<CurriculumCandidate[]>('/curricula/find', { method: 'POST', body: JSON.stringify({ goal }) }),
   createCurriculum: (
     goal: string,
-    sources: { kind: 'course' | 'video'; id: string }[],
+    sources: CurriculumSource[],
     order: CurriculumOrder,
     title = '',
   ) =>
@@ -665,7 +678,7 @@ export const api = {
       body: JSON.stringify({ goal, sources, order, title }),
     }),
   /** The goal with the ideas it needs named, from what the sources teach. */
-  fullerGoal: (goal: string, sources: { kind: 'course' | 'video'; id: string }[]) =>
+  fullerGoal: (goal: string, sources: CurriculumSource[]) =>
     request<{ goal: string }>('/curricula/fuller-goal', { method: 'POST', body: JSON.stringify({ goal, sources }) }),
   fullerCurriculumGoal: (id: string, goal: string) =>
     request<{ goal: string }>(`/courses/${encodeURIComponent(id)}/curriculum/fuller-goal`, {

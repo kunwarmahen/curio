@@ -256,6 +256,21 @@ reason for each (a few seconds with a local model). Untick or add what you like 
 press **Pick them myself** to skip the suggestions), choose an order, and **Make the
 curriculum**.
 
+**Find on YouTube** looks for courses and long lectures you don't have yet: up to 8
+playlists and 4 videos, each with its channel, lectures, length and why it's worth
+adding (about half a minute). Each title opens on YouTube so you can look first.
+Nothing is ticked for you. What you tick joins your library when you make the
+curriculum, and its lectures are queued for tonight's analysis; the curriculum fills
+in as they're analyzed. Curio judges what it finds by titles, channels and lecture
+lists only, so a well-known teacher or university ranks well and a good small channel
+may not.
+
+To keep YouTube from blocking your computer, finding is kept light: two searches and
+a look at the top playlists' lecture lists, never their captions. A goal's results are
+reused for a week, Curio searches at most 10 times a day, and if YouTube starts
+limiting requests it stops and says so. Queuing a course's lectures also pauses
+between them and stops at the first sign of a block.
+
 - **Whole lectures** (the default): each lecture or video plays through. Curio first
   puts what you picked in order from introductory to advanced, judging by titles and
   descriptions (MIT's "Introduction to Deep Learning" before a course on agents,
@@ -370,6 +385,9 @@ Settings go in `.env` (see `.env.example`); the container picks them up on resta
 | `CURIO_QUEUE_GPU_BUSY_PERCENT` | `20` | GPU use at which the queue waits |
 | `CURIO_QUEUE_PREPARE` | `true` | also write notes and a quiz after each queued video |
 | `CURIO_BUDGET_FRACTION` | `0.30` | default playlist length as a share of the video (10–35 min) |
+| `CURIO_YOUTUBE_SEARCHES_PER_DAY` | `10` | how often **Find on YouTube** may search in a day |
+| `CURIO_YOUTUBE_SEARCH_CACHE_DAYS` | `7` | how long a goal's YouTube results are reused |
+| `CURIO_IMPORT_PAUSE_S` | `2` | pause between lectures when a course's lectures are checked and queued |
 | `CURIO_TRANSCRIPT_LANGUAGES` | `en,en-US,en-GB` | caption languages to look for |
 | `CURIO_OLLAMA_NUM_CTX` | `32768` | context size for the local model |
 | `CURIO_WEIGHT_*` | 30/20/20/15/15 | how much educational value, novelty, practical value, depth and relevance count |
@@ -383,7 +401,8 @@ page name the programs on the GPU).
 
 - **Captions are required.** Videos without captions can't be analyzed. Curio reads
   captions through unofficial YouTube endpoints, and YouTube may block a computer
-  that makes very many requests.
+  that makes very many requests. A block lasts hours to a day; Curio stops asking when
+  it sees one.
 - **Some videos won't play inside Curio** because their owner turned off embedding.
   They're still analyzed; the player shows a link to that moment on YouTube instead.
 - **Picks vary a little** between two analyses of the same video, and judgments like

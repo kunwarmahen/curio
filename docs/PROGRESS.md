@@ -1245,13 +1245,35 @@ ReAct left and nothing said why.
   now quotes the curriculum's goal, which the points are picked for. Checked in a
   browser on the generative-AI curriculum.
 
+### Find courses on YouTube (2026-12-03)
+- **Find on YouTube** in Plan a curriculum: two yt-dlp searches (playlists; videos over
+  20 minutes) for the goal's own words, the top 8 playlists' lecture lists, one model
+  call to rank them with reasons. Up to 8 playlists and 4 videos, not ticked; a ticked
+  one is imported as a course (or added as a lecture) and queued with the curriculum.
+- Kept light so YouTube doesn't block the computer: no captions until something is
+  added, results reused for a week, 10 searches a day, a block stops the search at
+  once. `queue_course` (pasted playlists too) now pauses 2 s between lectures and stops
+  at the first block; before, it tried every remaining lecture.
+- Real searches on a copy of the live database, about 35 s each, no block:
+  - "Build AI agents": Google Cloud's crash course, freeCodeCamp's LangGraph course,
+    Stanford CME295 and CS230 agent lectures, a TypeScript agents course (CS329Z,
+    already in the library, left out).
+  - "Understand generative AI from neural networks to LLM agents": Stanford CME295 (9
+    lectures), NPTEL/IISc's generative AI course, Karpathy's "Deep Dive into LLMs",
+    Stanford CS229's LLM lecture.
+  - "Learn Kubernetes": KodeKloud, TechWorld with Nana, freeCodeCamp; one likely
+    re-upload channel got through.
+- Checked in a browser: the button, found items linked to YouTube and unticked, the
+  note on queuing, no console errors. Making a curriculum from a found playlist was
+  tested with fakes only, to save YouTube requests: the import is the pasted-playlist
+  path.
+- 8 new tests.
+
 ### Known gaps / next steps
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
-- On hold: Curio can't find courses itself. It only suggests from the library (the
-  curriculum's suggest step), and the sources for the deep-learning curriculum were
-  picked by hand. Finding playlists for a goal (a yt-dlp search, ranked by the suggest
-  step) would be new work; the hard part is judging quality before anything is analyzed.
+- Found courses are judged by titles, channels and lecture lists only: a good small
+  channel can rank low, and a re-upload channel can slip through.
 - On hold: the Anthropic provider has not been run against the live API (no credentials
   here); `curio check-claude` checks it with one tiny request.
 - Scores are capped at 100 and ties there fill the top half shortest first. Breaking

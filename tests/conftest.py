@@ -36,6 +36,7 @@ class FakeLLM:
         self.fits: dict[str, str] = {}  # goal fit by section key ("L2.S01"); others: supporting
         self.spine: list[dict] = []  # GoalSpineOut's ideas, when a test sets them
         self.spine_fill: list[dict] = []  # SpineFillOut's ideas (the second look)
+        self.found: list[str] | None = None  # FoundOut's ids, best first; None picks them all in order
         self.level: list[str] | None = None  # LevelOrderOut's ids; None keeps the order given
 
     def schema_for(self, model_cls: type[BaseModel]) -> dict:
@@ -200,6 +201,11 @@ class FakeLLM:
                     "recommendations": [{"text": "Try the method yourself.", "section_ids": [ids[0]]}],
                 }
             )
+        if name == "FoundOut":
+            import re
+
+            ids = self.found if self.found is not None else re.findall(r"\[(r\d+)\]", user)
+            return json.dumps({"picks": [{"id": i, "reason": f"Fits the goal ({i})."} for i in ids]})
         if name == "LevelOrderOut":
             import re
 
@@ -347,5 +353,6 @@ def settings(tmp_path) -> Settings:
         budget_min_minutes=2,
         budget_max_minutes=35,
         embed_model="",
+        import_pause_s=0,
         queue_check_s=0,
     )

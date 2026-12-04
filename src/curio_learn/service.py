@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import time
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
 
@@ -21,6 +22,7 @@ from curio_learn.analysis.curriculum import (
     level_order,
     order_sources,
     phrases,
+    rank_found,
     source_edges,
     suggest_sources,
 )
@@ -57,7 +59,7 @@ from curio_learn.domain import (
     VideoAnalysis,
     VideoMetadata,
 )
-from curio_learn.errors import AnalysisError, CurioError, InvalidURL, Paused
+from curio_learn.errors import AnalysisError, CurioError, InvalidURL, LLMError, Paused, RateLimited
 from curio_learn.ingestion.metadata import MetadataProvider, YtDlpMetadataProvider
 from curio_learn.ingestion.playlist import (
     PlaylistProvider,
@@ -65,6 +67,7 @@ from curio_learn.ingestion.playlist import (
     extract_playlist_id,
     lecture_number,
 )
+from curio_learn.ingestion.search import SearchProvider, SearchResult, YtDlpSearchProvider
 from curio_learn.ingestion.transcripts import TranscriptProvider, YouTubeCaptionsProvider
 from curio_learn.ingestion.url import extract_video_id
 from curio_learn.llm.base import LLMProvider
@@ -97,6 +100,44 @@ Progress = Callable[[str], None]
 _GUEST_RE = re.compile(r"\bguest\b", re.I)
 
 
+def search_query(goal: str) -> str:
+    """What to type into YouTube for a goal: its own words, before the ideas a fuller goal
+    lists after a colon or dash."""
+    head = re.split(r"\s[—–-]\s|:", goal, maxsplit=1)[0].strip()
+    return " ".join(head.split())[:80]
+
+
+def _describe_found(r: SearchResult) -> str:
+    """A YouTube result for the ranking call."""
+    bits = [f"by {r.channel}" + (" (verified)" if r.verified else "")] if r.channel else []
+    if r.duration_s:
+        bits.append(f"{r.duration_s / 3600:.1f} h" if r.duration_s >= 3600 else f"{round(r.duration_s / 60)} min")
+    if r.views:
+        bits.append(f"{r.views:,} views")
+    if r.kind == "playlist":
+        head = f"playlist: {r.title} ({len(r.lectures)} lectures, {', '.join(bits)})"
+        return head + ". Lectures: " + "; ".join(t[:70] for t in r.lectures[:15])
+    return f"video: {r.title} ({', '.join(bits)}). {r.description[:300]}"
+
+
+def _found_candidate(r: SearchResult, reason: str) -> CurriculumCandidate:
+    hours = r.duration_s / 3600
+    length = f"{hours:.1f} h" if hours >= 1 else f"{round(r.duration_s / 60)} min"
+    if r.kind == "playlist":
+        detail = [r.channel, f"{len(r.lectures)} lectures", length]
+    else:
+        detail = [r.channel, length, f"{r.views:,} views" if r.views else ""]
+    return CurriculumCandidate(
+        kind="youtube_playlist" if r.kind == "playlist" else "youtube_video",
+        id=r.id,
+        title=r.title,
+        detail=" · ".join(x for x in detail if x),
+        suggested=True,
+        reason=reason,
+        duration_s=r.duration_s,
+    )
+
+
 class CurioService:
     def __init__(
         self,
@@ -108,6 +149,7 @@ class CurioService:
         transcripts: TranscriptProvider | None = None,
         embedder: Embedder | None = None,
         playlists: PlaylistProvider | None = None,
+        search: SearchProvider | None = None,
     ):
         self.settings = settings or get_settings()
         self.repo = repository or Repository(self.settings.database_url)
@@ -116,6 +158,7 @@ class CurioService:
         self._transcripts = transcripts
         self._embedder = embedder
         self.playlists = playlists or YtDlpPlaylistProvider()
+        self.search = search or YtDlpSearchProvider()
 
     @property
     def llm(self) -> LLMProvider:
@@ -824,13 +867,18 @@ class CurioService:
         if self.repo.get_curriculum(course_id) is not None:
             skip = {lec.video_id for lec in self._lectures(course) if lec.state is not LectureState.MISSING}
         try:
-            for lec in course["lectures"]:
-                vid = lec["video_id"]
-                if vid in skip:
-                    continue
+            todo = [lec["video_id"] for lec in course["lectures"] if lec["video_id"] not in skip]
+            for n, vid in enumerate(todo):
+                if n and self.settings.import_pause_s > 0:
+                    time.sleep(self.settings.import_pause_s)  # gently: YouTube blocks bursts
                 try:
                     self.submit(f"https://www.youtube.com/watch?v={vid}", course["preferences"], queue=True)
                     self.repo.set_course_error(course_id, vid, "")
+                except RateLimited as exc:  # stop: every further request would make it worse
+                    log.warning("[course %s] YouTube is limiting requests; %d lectures left", course_id, len(todo) - n)
+                    for rest in todo[n:]:
+                        self.repo.set_course_error(course_id, rest, exc.message)
+                    break
                 except CurioError as exc:
                     log.info("[course %s] Lecture %s not queued: %s", course_id, vid, exc.message)
                     self.repo.set_course_error(course_id, vid, exc.message)
@@ -1061,6 +1109,82 @@ class CurioService:
             retries=self.settings.llm_max_retries,
         )
 
+    def find_curriculum(self, goal: str) -> list[CurriculumCandidate]:
+        """Courses and long videos on YouTube for `goal`, ranked by one model call, for the
+        learner to tick. Kept light so YouTube doesn't block this computer: two searches,
+        then the lecture list of the top playlists (no captions); a goal's results are
+        reused for days, searches are capped per day, and a block stops at once."""
+        goal = goal.strip()
+        if not goal:
+            raise AnalysisError("Say what you want to learn.")
+        query = search_query(goal)
+        key = "youtube_search:" + hashlib.sha256(query.lower().encode()).hexdigest()[:16]
+        saved = self.repo.get_setting(key)
+        days = self.settings.youtube_search_cache_days
+        if saved and datetime.now(UTC) - datetime.fromisoformat(saved["at"]) < timedelta(days=days):
+            return [CurriculumCandidate.model_validate(c) for c in saved["found"]]
+        today = "youtube_searches:" + datetime.now().date().isoformat()
+        count = int(self.repo.get_setting(today) or 0)
+        if count >= self.settings.youtube_searches_per_day:
+            raise AnalysisError(
+                f"Curio has searched YouTube {count} times today; searching more risks YouTube blocking this "
+                "computer. Try again tomorrow."
+            )
+        self.repo.set_setting(today, count + 1)
+        library = self.curriculum_candidates()
+        have_lists = {d["playlist_id"] for d in self.repo.list_courses() if d.get("playlist_id")}
+        have_videos = {x["video_id"] for d in self.repo.list_courses() for x in d["lectures"]}
+        have_videos |= {r.video.video_id for r in self.repo.recent(limit=500)}
+        playlists = [p for p in self.search.search(f"{query} course", "playlist", 15) if p.id not in have_lists]
+        videos = [
+            v
+            for v in self.search.search(f"{query} lecture", "video", 15)
+            if v.id not in have_videos and v.duration_s >= 15 * 60
+        ][:10]
+        found: list[SearchResult] = []
+        for p in playlists[:8]:
+            time.sleep(self.settings.import_pause_s)
+            try:
+                info = self.playlists.get_playlist(p.id)
+            except RateLimited:
+                raise
+            except CurioError as exc:
+                log.info("Skipping found playlist %s: %s", p.id, exc.message)
+                continue
+            total = sum(e.duration_s for e in info.entries)
+            if len(info.entries) >= 3 and total <= 60 * 3600:
+                lectures = [e.title for e in info.entries]
+                found.append(
+                    p.model_copy(
+                        update={"lectures": lectures, "duration_s": total, "channel": p.channel or info.channel}
+                    )
+                )
+        found += videos
+        out: list[CurriculumCandidate] = []
+        if found:
+            try:
+                picks = rank_found(
+                    self.llm,
+                    goal=goal,
+                    found=[_describe_found(r) for r in found],
+                    library=[c.title for c in library],
+                    model=self.settings.model_for("course"),
+                    retries=self.settings.llm_max_retries,
+                )
+            except LLMError as exc:
+                log.warning("Couldn't rank what YouTube found (%s); showing it in YouTube's order", exc)
+                picks = [(i, "In YouTube's order: Curio couldn't ask the model.") for i in range(len(found))]
+            room = {"playlist": 8, "video": 4}
+            for i, reason in picks:
+                r = found[i]
+                if room[r.kind] > 0:
+                    room[r.kind] -= 1
+                    out.append(_found_candidate(r, reason))
+        self.repo.set_setting(
+            key, {"at": datetime.now(UTC).isoformat(), "found": [c.model_dump(mode="json") for c in out]}
+        )
+        return out
+
     def _source_about(self, kind: str, source_id: str) -> str:
         """A course's lecture titles, or a video's overview and key concepts, for a model."""
         if kind == "course":
@@ -1076,6 +1200,9 @@ class CurioService:
             return sources
         lines = []
         for src in sources:
+            if src.kind == "youtube_video":
+                lines.append(f"video: {src.title}")
+                continue
             if src.kind == "course":
                 data = self.repo.get_course(src.id)
                 title = f"course: {data['title']}" if data else "course"
@@ -1104,6 +1231,10 @@ class CurioService:
                 data = self.repo.get_course(src.id)
                 if data:
                     blocks.append((data["title"], [(x["video_id"], x.get("title", "")) for x in data["lectures"]]))
+            elif src.kind == "youtube_playlist":  # found, not imported yet: its title
+                blocks.append((src.title or "A course", []))
+            elif src.kind == "youtube_video":
+                blocks.append(("", [(src.id, src.title)]))
             elif (a := self.repo.get_analysis(src.id)) is not None:
                 blocks.append(("", [(a.video.video_id, a.video.title)]))
         return self._fuller_goal(goal, blocks)
@@ -1136,7 +1267,7 @@ class CurioService:
         ten agent lectures outvote MIT's one on generative models, and the goal left
         image generation out."""
         videos = [v for _, lecs in blocks for v, _ in lecs]
-        if not videos:
+        if not blocks:
             raise AnalysisError("Pick the courses and videos first.")
         done = {}
         for r in self.repo.analyses_for_videos(videos):
@@ -1145,6 +1276,9 @@ class CurioService:
         lines = []
         for course, lecs in blocks:
             analyses = [self.repo.get_analysis(done[v]) if v in done else None for v, _ in lecs]
+            if course and not lecs:
+                lines.append(f"- Course: {course}")
+                continue
             if not course:
                 a, title = analyses[0], lecs[0][1]
                 concepts = ", ".join(a.key_concepts[:8]) if a else ""
@@ -1174,11 +1308,17 @@ class CurioService:
             raise AnalysisError("Say what you want to learn.")
         if order not in ("lectures", "sections"):
             raise AnalysisError("Order by whole lectures or section by section.")
+        if not sources:
+            raise AnalysisError("A curriculum needs at least two videos or lectures.")
+        sources = [self._imported(src) for src in sources]
         lectures: list[dict] = []
         groups: dict[str, str] = {}
         analyses: list[VideoAnalysis] = []
         for src in self._by_level(sources):
-            if src.kind == "course":
+            if src.kind == "youtube_video":  # found on YouTube: queued with the curriculum
+                new = [{"video_id": src.id, "title": src.title or src.id, "duration_s": src.duration_s}]
+                group = ""
+            elif src.kind == "course":
                 data = self.repo.get_course(src.id)
                 if data is None:
                     raise AnalysisError("A chosen course no longer exists.")
@@ -1213,6 +1353,15 @@ class CurioService:
         self.repo.save_curriculum(course_id, goal=goal, order=order, groups=groups, auto_order=True, notes=[])
         self.order_curriculum(course_id)
         return course_id
+
+    def _imported(self, src: CurriculumSource) -> CurriculumSource:
+        """A playlist found on YouTube becomes a course of the library (its lectures listed,
+        one request); the curriculum then queues the lectures it needs, as for any course."""
+        if src.kind != "youtube_playlist":
+            return src
+        course_id = self.import_course(f"https://www.youtube.com/playlist?list={src.id}", self.default_preferences())
+        self.repo.update_course(course_id, importing=False)  # the curriculum queues its lectures
+        return CurriculumSource(kind="course", id=course_id)
 
     def _phrase_matcher(self, sources: list[Source], *, embed: bool = True) -> SemanticMatcher | None:
         """Prerequisites and concepts close in meaning, from embeddings of every phrase of

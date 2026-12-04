@@ -511,6 +511,10 @@ def create_app(service: CurioService | None = None) -> FastAPI:
     def suggest_curriculum(body: SuggestCurriculumRequest, request: Request):
         return svc(request).suggest_curriculum(body.goal)
 
+    @app.post("/api/v1/curricula/find", response_model=list[CurriculumCandidate])
+    def find_curriculum(body: SuggestCurriculumRequest, request: Request):
+        return svc(request).find_curriculum(body.goal)
+
     @app.post("/api/v1/curricula/fuller-goal", response_model=GoalText)
     def fuller_goal(body: FullerGoalRequest, request: Request):
         return GoalText(goal=svc(request).fuller_goal(body.goal, body.sources))
