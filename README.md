@@ -346,6 +346,43 @@ including your goal and playlists, is shared between devices.
   never forward the port to the internet. To keep it on this computer only, set
   `CURIO_BIND=127.0.0.1` (Podman) or run `uv run curio api --host 127.0.0.1`.
 
+### Running it on another machine
+
+Curio can run on a small always-on machine and still use Ollama on your GPU computer.
+`./curio.sh deploy` builds the image here, copies this folder and the image to the
+other machine over SSH (it needs Podman and rsync), and restarts Curio there. If Curio
+there is in the middle of an analysis, it's left running on the old version; restart
+it when it's idle, or deploy with `--force`.
+
+```bash
+./curio.sh deploy asus-aspire     # or set CURIO_DEPLOY_HOST=asus-aspire in ./curio.local
+```
+
+Each machine keeps its own settings for `curio.sh` in `./curio.local` (one
+`NAME=value` per line, not part of the code). On a machine without a GPU, point Curio
+at the GPU computer's Ollama, which must listen on all interfaces:
+
+```bash
+CURIO_OLLAMA_URL=http://192.168.1.44:11434
+CURIO_GPU_CHECK=0
+CURIO_RESTART=always   # start again after a reboot (needs podman-restart.service)
+```
+
+The overnight queue there can't see the GPU computer's utilization. It still waits
+while another program has a model loaded in Ollama, but not for other GPU work, such
+as training.
+
+To move your data, back it up on one machine and restore it on the other:
+
+```bash
+./curio.sh backup curio.db                     # works while Curio runs
+scp curio.db asus-aspire:curio/
+ssh asus-aspire 'cd curio && ./curio.sh stop && ./curio.sh restore curio.db && ./curio.sh start'
+```
+
+`restore` checks the backup and keeps the database it replaces in the volume as
+`curio.db.before-restore`.
+
 ## Command line
 
 Everything is also available from the terminal (with Podman, `./curio.sh analyze` and

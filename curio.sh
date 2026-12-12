@@ -11,8 +11,19 @@
 #   ./curio.sh analyze <url> ...  analyze a video with the CLI inside the image
 #   ./curio.sh queue [<url> ...]  queue a video for the overnight queue, or list the queue
 #   ./curio.sh shell              open a shell in the running container
+#   ./curio.sh health             print the running server's health (JSON)
+#   ./curio.sh backup [file]      copy the database out of the volume (default:
+#                                 curio-backup-<date>.db); safe while Curio runs
+#   ./curio.sh restore <file>     replace the database with a backup (Curio must be stopped;
+#                                 the old one is kept in the volume as curio.db.before-restore)
+#   ./curio.sh deploy [host] [--force]
+#                                 build here, then install and restart Curio on another
+#                                 machine over SSH (default host: CURIO_DEPLOY_HOST). It waits
+#                                 for nothing: if Curio there is busy it's left running on the
+#                                 old version unless --force; restart it later
 #
-# Settings (environment variables):
+# Settings (environment variables, or lines like CURIO_PORT=8471 in ./curio.local, which
+# holds this machine's own settings and isn't part of the code):
 #   CURIO_PORT          host port for the app                       (default 8470)
 #   CURIO_BIND          host address to publish on                  (default 0.0.0.0: every
 #                       device on your network can open it; 127.0.0.1 keeps it to this machine)
@@ -30,10 +41,23 @@
 #                       GPU and Ollama's clients; 0 = don't (the page then shows only
 #                       the card and Ollama's models).
 #                       Default: 1.
+#   CURIO_RESTART       Podman restart policy: always = start again after a reboot
+#                       (needs podman-restart.service for the user)  (default no)
+#   CURIO_DEPLOY_HOST   SSH host for ./curio.sh deploy                (no default)
+#   CURIO_DEPLOY_DIR    where deploy puts Curio on that host, relative to its home
+#                       (default curio)
 # Values in ./.env (API keys, models, weights) are passed to the container.
 set -euo pipefail
 
 cd "$(dirname "$0")"
+
+# This machine's own settings; variables already set in the environment win.
+if [[ -f curio.local ]]; then
+  while IFS='=' read -r key value; do
+    [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
+    [[ -n "${!key+x}" ]] || export "$key=$value"
+  done < curio.local
+fi
 
 PORT="${CURIO_PORT:-8470}"
 BIND="${CURIO_BIND:-0.0.0.0}"
@@ -43,6 +67,7 @@ IMAGE="${CURIO_IMAGE:-localhost/curio:latest}"
 NAME="${CURIO_CONTAINER:-curio}"
 VOLUME="${CURIO_VOLUME:-curio-data}"
 OLLAMA_URL="${CURIO_OLLAMA_URL:-http://host.containers.internal:11434}"
+RESTART="${CURIO_RESTART:-no}"
 
 # Rootless Podman's pasta network resolves host.containers.internal to the host's LAN
 # address, which pasta treats as the container's own, so Ollama on the host is
@@ -100,8 +125,10 @@ ensure_image() { image_exists || build; }
 
 check_ollama() {
   # Only a warning: with ANTHROPIC_API_KEY set, Ollama isn't needed.
-  if ! curl -sf --max-time 2 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
-    echo "Warning: Ollama isn't answering on this machine (port 11434). Analyses will fail" >&2
+  # Ollama as this machine reaches it (it may be on another machine).
+  local url="${OLLAMA_URL/host.containers.internal/127.0.0.1}"
+  if ! curl -sf --max-time 2 "${url}/api/version" >/dev/null 2>&1; then
+    echo "Warning: Ollama isn't answering at ${url}. Analyses will fail" >&2
     echo "unless ANTHROPIC_API_KEY is set in .env. Start it with: ollama serve" >&2
   fi
 }
@@ -134,7 +161,7 @@ container_args() {
   # The host's clock zone, so the queue hours are local time.
   local -a tz=()
   [[ -e /etc/localtime ]] && tz=(-v /etc/localtime:/etc/localtime:ro)
-  printf '%s\n' --name "$NAME" -p "${BIND}:${PORT}:8000" -v "${VOLUME}:/app/data" "${NET_ARGS[@]}" "${envs[@]}" \
+  printf '%s\n' --name "$NAME" --restart "$RESTART" -p "${BIND}:${PORT}:8000" -v "${VOLUME}:/app/data" "${NET_ARGS[@]}" "${envs[@]}" \
     "${gpu[@]}" "${tz[@]}"
 }
 
@@ -209,6 +236,82 @@ analyze() {
   podman run --rm -v "${VOLUME}:/app/data" "${NET_ARGS[@]}" "${envs[@]}" "$IMAGE" curio analyze "$@"
 }
 
+# The database, read with SQLite's backup API, so a running Curio can keep writing.
+backup() {
+  local out="${1:-curio-backup-$(date +%F-%H%M).db}"
+  ensure_image
+  [[ -e "$out" ]] && die "$out already exists."
+  local snap="/tmp/curio-backup.db"
+  local py="import sqlite3; d=sqlite3.connect('${snap}'); sqlite3.connect('/app/data/curio.db').backup(d); d.close()"
+  if running; then
+    podman exec "$NAME" python -c "$py"
+    podman cp "$NAME:$snap" "$out"
+    podman exec "$NAME" rm -f "$snap"
+  else
+    podman volume exists "$VOLUME" || die "there's no '$VOLUME' volume to back up."
+    podman run --rm -v "${VOLUME}:/app/data" "$IMAGE" sh -c "test -f /app/data/curio.db && python -c \"$py\" && cat $snap && rm -f $snap" >"$out" \
+      || { rm -f "$out"; die "couldn't read the database in '$VOLUME'."; }
+  fi
+  echo "Backed up to $out ($(du -h "$out" | cut -f1))."
+}
+
+restore() {
+  local file="${1:-}"
+  [[ -f "$file" ]] || die "usage: ./curio.sh restore <backup.db>"
+  running && die "stop Curio first: ./curio.sh stop"
+  ensure_image
+  podman volume exists "$VOLUME" || podman volume create "$VOLUME" >/dev/null
+  podman run --rm -i -v "${VOLUME}:/app/data" "$IMAGE" sh -c '
+    set -e
+    cat >/app/data/.restore.db
+    python -c "import sqlite3,sys; r=sqlite3.connect(\"/app/data/.restore.db\").execute(\"pragma integrity_check\").fetchone()[0]; sys.exit(r != \"ok\")"
+    if [ -f /app/data/curio.db ]; then mv /app/data/curio.db /app/data/curio.db.before-restore; fi
+    rm -f /app/data/curio.db-wal /app/data/curio.db-shm
+    mv /app/data/.restore.db /app/data/curio.db' <"$file" || die "the backup couldn't be restored (is it a Curio database?)."
+  echo "Restored $file into the '$VOLUME' volume. Start Curio: ./curio.sh start"
+}
+
+# Build here, send the image and this folder to another machine, and restart Curio there.
+# That machine keeps its own .env (copied from here only if it has none) and curio.local.
+deploy() {
+  local host="" force=0 arg
+  for arg in "$@"; do
+    case "$arg" in
+      --force) force=1 ;;
+      -*) die "unknown option $arg" ;;
+      *) host="$arg" ;;
+    esac
+  done
+  host="${host:-${CURIO_DEPLOY_HOST:-}}"
+  [[ -n "$host" ]] || die "usage: ./curio.sh deploy <ssh host> (or set CURIO_DEPLOY_HOST in curio.local)"
+  local dir="${CURIO_DEPLOY_DIR:-curio}" qdir
+  qdir="$(printf '%q' "$dir")"
+  command -v rsync >/dev/null || die "rsync is not installed."
+  ssh -o BatchMode=yes "$host" "command -v podman >/dev/null && command -v rsync >/dev/null" \
+    || die "can't reach $host over SSH, or it lacks podman or rsync."
+
+  build
+  echo "Copying Curio to $host:$dir…"
+  ssh "$host" "mkdir -p $qdir"
+  git ls-files -z --cached --others --exclude-standard \
+    | rsync -a --from0 --files-from=- ./ "$host:$dir/"
+  if [[ -f .env ]] && ! ssh "$host" "test -f $qdir/.env"; then
+    rsync -a .env "$host:$dir/.env"
+  fi
+  echo "Sending the image to $host…"
+  podman save --format docker-archive "$IMAGE" | ssh -C "$host" podman load -q
+
+  # Don't cut off an analysis: Curio there reports whether it's working on something.
+  local busy
+  busy="$(ssh "$host" "cd $qdir && ./curio.sh health" 2>/dev/null || true)"
+  if [[ "$busy" == *'"busy":true'* && "$force" == 0 ]]; then
+    echo "Curio on $host is working on something, so it's still running the old version."
+    echo "Restart it when it's idle: ssh $host 'cd $dir && ./curio.sh restart'  (or deploy --force)"
+    return
+  fi
+  ssh "$host" "cd $qdir && ./curio.sh restart"
+}
+
 case "${1:-}" in
   build) build ;;
   start) start ;;
@@ -220,6 +323,10 @@ case "${1:-}" in
   analyze) shift; analyze "$@" ;;
   queue) shift; running || die "Curio isn't running. Start it first: ./curio.sh start"; podman exec "$NAME" curio queue "$@" ;;
   shell) running || die "Curio isn't running."; podman exec -it "$NAME" bash ;;
+  health) running && curl -sf --max-time 3 "http://${LOCAL}:${PORT}/api/v1/health" ;;
+  backup) shift; backup "$@" ;;
+  restore) shift; restore "$@" ;;
+  deploy) shift; deploy "$@" ;;
   *)
     sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
     [[ -z "${1:-}" ]] || exit 1

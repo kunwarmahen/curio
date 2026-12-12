@@ -369,6 +369,8 @@ def create_app(service: CurioService | None = None) -> FastAPI:
             "llm_provider": s.settings.resolved_provider,
             "models": {"outline": s.settings.model_for("outline"), "evaluate": s.settings.model_for("evaluate")},
             "queue_hours": s.settings.queue_hours,
+            # Whether an analysis or other background job is running: deploys wait for it.
+            "busy": jobs.active(),
         }
 
     @app.post("/api/v1/analyses", status_code=202, response_model=AnalyzeAccepted)

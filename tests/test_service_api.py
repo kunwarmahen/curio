@@ -73,7 +73,8 @@ def test_segment_completion(service):
 
 def test_api_flow(service):
     with TestClient(create_app(service)) as client:
-        assert client.get("/api/v1/health").json()["status"] == "ok"
+        health = client.get("/api/v1/health").json()
+        assert health["status"] == "ok" and health["busy"] is False
         r = client.post("/api/v1/analyses", json={"url": URL})
         assert r.status_code == 202
         analysis_id = r.json()["analysis_id"]

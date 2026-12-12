@@ -14,3 +14,4 @@ data/
 *.db
 .pytest_cache/
 .ruff_cache/
+curio.local
