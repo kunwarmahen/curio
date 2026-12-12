@@ -1027,8 +1027,31 @@ class CurioService:
             plan_stale=stale,
             custom_parts=custom_parts,
             curriculum=self._curriculum_info(course_id),
+            minutes=self._course_minutes(course_id, plan, len(lectures)),
             created_at=data["created_at"],
         )
+
+    def _course_minutes(self, course_id: str, plan: CoursePlan | None, lectures: int) -> int:
+        """The length the course playlist is built at: chosen, else the last built, else the default."""
+        chosen = self.repo.course_minutes(course_id)
+        if chosen:
+            return chosen
+        if plan is not None and plan.status == AnalysisStatus.DONE and plan.budget_s:
+            return round(plan.budget_s / 60)
+        return self.default_course_minutes(lectures)
+
+    def set_course_minutes(self, course_id: str, minutes: int) -> int:
+        """Keep the course playlist's length, for the next build (by the learner or the queue)."""
+        if self.repo.get_course(course_id) is None:
+            raise KeyError(course_id)
+        self._check_course_minutes(minutes)
+        self.repo.set_course_minutes(course_id, minutes)
+        return minutes
+
+    @staticmethod
+    def _check_course_minutes(minutes: int) -> None:
+        if not 10 <= minutes <= 1200:
+            raise AnalysisError("Choose between 10 minutes and 20 hours.")
 
     def courses(self) -> list[Course]:
         listed = (self.course(d["id"], custom=False) for d in self.repo.list_courses())
@@ -1724,9 +1747,11 @@ class CurioService:
         ids = [lec.analysis_id for lec in course.lectures if lec.analysis_id]
         if len(ids) < 2:
             raise AnalysisError("A course playlist needs at least two analyzed lectures.")
-        minutes = minutes or self.default_course_minutes(len(ids))
-        if not 10 <= minutes <= 1200:
-            raise AnalysisError("Choose between 10 minutes and 20 hours.")
+        if minutes:  # the learner's choice is kept for later builds
+            self._check_course_minutes(minutes)
+            self.repo.set_course_minutes(course_id, minutes)
+        else:
+            minutes = self.repo.course_minutes(course_id) or self.default_course_minutes(len(ids))
         key = f"{','.join(ids)}|{minutes}|{self.course_llm_key()}"
         if cur is not None:
             key += f"|order:{cur['order']}"
@@ -1851,7 +1876,8 @@ class CurioService:
             ):
                 continue  # the queue's last lecture of this course rebuilds it
             last = course.plan if course.plan and course.plan.status == AnalysisStatus.DONE else None
-            minutes = round(last.budget_s / 60) if last else None
+            # The length the learner chose (even before any lecture was analyzed), else the last built.
+            minutes = self.repo.course_minutes(course.id) or (round(last.budget_s / 60) if last else None)
             try:
                 plan_id, needs_run = self.submit_course_plan(course.id, minutes)
             except AnalysisError:

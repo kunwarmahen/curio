@@ -128,6 +128,10 @@ class CoursePinsBody(BaseModel):
     sections: list[str]  # "analysis id:section id"; empty: no pins
 
 
+class CourseLengthBody(BaseModel):
+    minutes: int
+
+
 class LectureOrderBody(BaseModel):
     video_ids: list[str]
 
@@ -636,6 +640,13 @@ def create_app(service: CurioService | None = None) -> FastAPI:
     def put_course_pins(course_id: str, body: CoursePinsBody, request: Request):
         try:
             return svc(request).set_course_pins(course_id, body.sections)
+        except KeyError:
+            raise HTTPException(404, {"code": "not_found", "message": "Unknown course id"}) from None
+
+    @app.put("/api/v1/courses/{course_id}/length", response_model=CourseLengthBody)
+    def put_course_length(course_id: str, body: CourseLengthBody, request: Request):
+        try:
+            return CourseLengthBody(minutes=svc(request).set_course_minutes(course_id, body.minutes))
         except KeyError:
             raise HTTPException(404, {"code": "not_found", "message": "Unknown course id"}) from None
 

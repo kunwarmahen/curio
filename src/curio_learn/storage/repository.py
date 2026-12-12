@@ -30,6 +30,7 @@ from curio_learn.storage.orm import (
     Base,
     CardStateRow,
     CourseCustomPlaylistRow,
+    CourseLengthRow,
     CoursePinsRow,
     CoursePlanRow,
     CourseQuestionRow,
@@ -874,6 +875,7 @@ class Repository:
             db.execute(delete(CoursePlanRow).where(CoursePlanRow.course_id == course_id))
             db.execute(delete(CourseCustomPlaylistRow).where(CourseCustomPlaylistRow.course_id == course_id))
             db.execute(delete(CoursePinsRow).where(CoursePinsRow.course_id == course_id))
+            db.execute(delete(CourseLengthRow).where(CourseLengthRow.course_id == course_id))
             db.execute(delete(CurriculumRow).where(CurriculumRow.course_id == course_id))
             return db.execute(delete(CourseRow).where(CourseRow.id == course_id)).rowcount > 0
 
@@ -1091,6 +1093,20 @@ class Repository:
                 db.add(CoursePinsRow(course_id=course_id, sections=sections))
             else:
                 row.sections = sections
+
+    def course_minutes(self, course_id: str) -> int | None:
+        """The course playlist length the learner chose, if they chose one."""
+        with self.session() as db:
+            row = db.get(CourseLengthRow, course_id)
+            return row.minutes if row else None
+
+    def set_course_minutes(self, course_id: str, minutes: int) -> None:
+        with self.session() as db, db.begin():
+            row = db.get(CourseLengthRow, course_id)
+            if row is None:
+                db.add(CourseLengthRow(course_id=course_id, minutes=minutes))
+            else:
+                row.minutes = minutes
 
     def set_course_custom_playlist(self, course_id: str, sections: list[str] | None) -> None:
         with self.session() as db, db.begin():

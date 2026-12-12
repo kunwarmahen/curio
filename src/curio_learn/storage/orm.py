@@ -283,6 +283,17 @@ class CoursePinsRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
+class CourseLengthRow(Base):
+    """The length the learner chose for a course playlist, kept even before one can be
+    built: the queue builds it at this length once the lectures are analyzed."""
+
+    __tablename__ = "course_lengths"
+
+    course_id: Mapped[str] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 class CourseCustomPlaylistRow(Base):
     """The learner's own course playlist: sections they chose, as "analysis id:section id"."""
 

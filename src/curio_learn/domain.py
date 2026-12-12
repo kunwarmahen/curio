@@ -603,6 +603,9 @@ class Course(BaseModel):
     # The learner's own course playlist, when they saved one (None: Curio's picks).
     custom_parts: list[CoursePart] | None = None
     curriculum: CurriculumInfo | None = None  # set when the course is a curriculum
+    # The course playlist's length: the one the learner chose, else the last built, else
+    # about 15 minutes a lecture. The queue builds it at this length.
+    minutes: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @computed_field

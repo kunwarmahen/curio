@@ -335,8 +335,8 @@ function NeedsNote({ course }: { course: Course }) {
 function PlanSection({ course, onChange }: { course: Course; onChange: () => void }) {
   const usable = course.lectures.filter((l) => l.analysis_id).length
   const plan = course.plan
-  const [minutes, setMinutes] = useState<number>(() =>
-    plan?.budget_s ? Math.round(plan.budget_s / 60) : defaultMinutes(usable),
+  const [minutes, setMinutes] = useState<number>(
+    () => course.minutes || (plan?.budget_s ? Math.round(plan.budget_s / 60) : defaultMinutes(course.lectures.length)),
   )
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -355,6 +355,15 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
     }
   }
 
+  // Kept at once, so the queue builds it at this length when the lectures are analyzed.
+  const choose = (m: number) => {
+    setMinutes(m)
+    setErr('')
+    api.setCourseLength(course.id, m).catch((e) =>
+      setErr(e instanceof ApiError ? e.message : 'Could not keep the course playlist length.'),
+    )
+  }
+
   const waiting = course.lectures.length - usable
   const controls = (label: string, force: boolean, primary: boolean) => (
     <div className="course__build">
@@ -362,7 +371,7 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
         Length of the course playlist
       </label>
       <div className="course__build-row">
-        <select id="course-minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+        <select id="course-minutes" value={minutes} onChange={(e) => choose(Number(e.target.value))}>
           {(MINUTES.includes(minutes) ? MINUTES : [...MINUTES, minutes].sort((a, b) => a - b)).map((m) => (
             <option key={m} value={m}>
               About {duration(m * 60)}
@@ -404,7 +413,7 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
               {usable} of {course.lectures.length} lectures are analyzed.{' '}
               {usable >= 2
                 ? 'You can build it now and again when the rest are done.'
-                : 'It needs at least two analyzed lectures.'}
+                : 'It needs at least two analyzed lectures. Curio builds it at the length below once the queue has analyzed them all.'}
             </p>
           )}
           {plan?.status === 'failed' && (

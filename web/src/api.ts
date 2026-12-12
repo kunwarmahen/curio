@@ -486,6 +486,7 @@ export interface Course {
   plan_stale: boolean
   custom_parts?: CoursePart[] | null // the learner's own course playlist, when saved
   curriculum?: CurriculumInfo | null // set when the course is a curriculum
+  minutes?: number // the course playlist's length: chosen, else last built, else the default
   url: string
 }
 
@@ -717,6 +718,11 @@ export const api = {
     request<Course>(`/courses/${encodeURIComponent(id)}/custom-playlist`, {
       method: 'PUT',
       body: JSON.stringify({ sections }),
+    }),
+  setCourseLength: (id: string, minutes: number) =>
+    request<{ minutes: number }>(`/courses/${encodeURIComponent(id)}/length`, {
+      method: 'PUT',
+      body: JSON.stringify({ minutes }),
     }),
   setCoursePins: (id: string, sections: string[]) =>
     request<string[]>(`/courses/${encodeURIComponent(id)}/pins`, {

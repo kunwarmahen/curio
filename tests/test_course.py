@@ -199,6 +199,24 @@ def test_queue_rebuilds_the_course_after_its_last_lecture(service):
     assert course.plan.budget_s == 600 and second in course.plan.analysis_ids
 
 
+def test_a_length_chosen_before_any_lecture_is_analyzed_is_built_at(service):
+    course_id = service.import_course(PLAYLIST, TECH)  # nothing analyzed yet
+    assert service.course(course_id).minutes == service.default_course_minutes(len(VIDS))
+    with pytest.raises(AnalysisError):
+        service.set_course_minutes(course_id, 5)
+    service.set_course_minutes(course_id, 360)
+    assert service.course(course_id).minutes == 360
+
+    analyze(service, VIDS[0])
+    analyze(service, VIDS[1])
+    service.course_plan(course_id)  # no length given (as the queue does): the chosen one
+    course = service.course(course_id)
+    assert course.plan.budget_s == 360 * 60 and course.minutes == 360
+
+    service.course_plan(course_id, minutes=90, force=True)  # building at another length keeps it
+    assert service.course(course_id).minutes == 90
+
+
 def test_rebuild_is_skipped_when_the_gpu_is_busy(service):
     a, b = analyze(service, VIDS[0]), analyze(service, VIDS[1])
     course_id = service.group_course("", [a, b])
