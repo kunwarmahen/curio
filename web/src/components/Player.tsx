@@ -5,6 +5,7 @@ interface YTPlayer {
   loadVideoById(opts: { videoId: string; startSeconds: number; endSeconds: number }): void
   cueVideoById(opts: { videoId: string; startSeconds: number; endSeconds: number }): void
   getCurrentTime(): number
+  getDuration(): number
   setPlaybackRate(rate: number): void
   getPlaybackRate(): number
   destroy(): void
@@ -68,6 +69,10 @@ export function Player({ videoId, clip, onTime, onClipEnd }: Props) {
   const [rate, setRate] = useState(1)
   const rateRef = useRef(1)
   const handlers = useRef({ onTime, onClipEnd })
+  // The clip loaded, and whether it has played since: YouTube can report ENDED more than once (again while
+  // the next video loads), and a stray one must not count as the next clip ending.
+  const current = useRef<Clip | null>(null)
+  const armed = useRef(false)
   useLayoutEffect(() => {
     handlers.current = { onTime, onClipEnd }
   })
@@ -84,7 +89,17 @@ export function Player({ videoId, clip, onTime, onClipEnd }: Props) {
           events: {
             onReady: () => setReady(true),
             onStateChange: (e: { data: number }) => {
-              if (e.data === window.YT?.PlayerState.ENDED) handlers.current.onClipEnd()
+              if (e.data === window.YT?.PlayerState.PLAYING) armed.current = true
+              if (e.data !== window.YT?.PlayerState.ENDED || !armed.current) return
+              const c = current.current
+              const p = player.current
+              if (c && p) {
+                const t = p.getCurrentTime()
+                const nearEnd = t >= c.end_s - 3 || p.getDuration() - t < 3
+                if (!nearEnd) return
+              }
+              armed.current = false
+              handlers.current.onClipEnd()
             },
             onError: (e: { data: number }) => {
               if (e.data === 101 || e.data === 150) setBlocked(true)
@@ -103,6 +118,8 @@ export function Player({ videoId, clip, onTime, onClipEnd }: Props) {
   useEffect(() => {
     if (!ready || !clip || !player.current) return
     setBlocked(false)
+    current.current = clip
+    armed.current = false
     const opts = { videoId: clip.video_id ?? videoId, startSeconds: clip.start_s, endSeconds: clip.end_s }
     if (clip.autoplay) player.current.loadVideoById(opts)
     else player.current.cueVideoById(opts)
