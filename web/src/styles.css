@@ -2483,3 +2483,198 @@ button.stretch:hover,
   gap: 0.6rem;
   margin-top: 0.4rem;
 }
+
+/* Where a newcomer begins: an empty library finds courses on YouTube first. */
+.start {
+  margin-top: 2.5rem;
+  padding: 1.25rem 1.4rem 1.4rem;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-left: 6px solid var(--hl);
+  border-radius: var(--radius);
+}
+.start h2 {
+  font-size: var(--t-h3);
+}
+.start .hint {
+  margin-top: 0.4rem;
+}
+.start .courses__group-row {
+  margin-top: 0.9rem;
+}
+.courses .start {
+  margin: 0 0 3rem;
+}
+
+/* The first visit's offer of a walkthrough. */
+.welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.5rem;
+  padding: 0.9rem 1.1rem;
+  background: var(--hl-tint);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+.welcome p {
+  flex: 1 1 20rem;
+}
+.welcome__buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Walkthroughs: a highlighter ring around the part of the page a step is about, and
+   a card that says what it is. The page stays usable underneath. */
+.tour__spot,
+.tour__dim {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+}
+.tour__spot {
+  border-radius: 8px;
+  outline: 3px solid var(--hl);
+  box-shadow: 0 0 0 9999px rgb(30 43 74 / 0.32);
+  transition:
+    top 0.2s ease,
+    left 0.2s ease,
+    width 0.2s ease,
+    height 0.2s ease;
+}
+.tour__dim {
+  inset: 0;
+  background: rgb(30 43 74 / 0.32);
+}
+.tour__card {
+  position: fixed;
+  z-index: 51;
+  width: min(360px, calc(100vw - 24px));
+  padding: 1rem 1.1rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-top: 5px solid var(--hl);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgb(30 43 74 / 0.22);
+}
+.tour__card:focus {
+  outline: none;
+}
+.tour__card:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.tour__card--dock {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(30rem, calc(100vw - 24px));
+}
+.tour__where {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--t-small);
+  color: var(--ink-muted);
+}
+.tour__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tour__title {
+  margin-top: 0.35rem;
+  font-size: var(--t-h3);
+}
+.tour__body {
+  margin-top: 0.4rem;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.tour__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.tour__nav {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.tour__nav .button-primary {
+  padding: 0.55rem 1rem;
+  white-space: normal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour__spot {
+    transition: none;
+  }
+}
+
+/* The Walkthroughs page. */
+.guide__all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 1.75rem;
+}
+.guide__list {
+  list-style: none;
+  padding: 0;
+  margin: 2rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+  max-width: 820px;
+}
+.guide__tour {
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.guide__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.guide__title {
+  font-size: var(--t-h3);
+}
+.guide__head .button-quiet {
+  flex: none;
+  white-space: nowrap;
+}
+.guide__tour > .muted {
+  margin-top: 0.25rem;
+}
+.guide__done {
+  margin-left: 0.6rem;
+  font-size: var(--t-small);
+  font-weight: 700;
+  background: var(--hl-recommended);
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.guide__read {
+  margin-top: 0.6rem;
+}
+.guide__read summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+.guide__read ol {
+  margin: 0.6rem 0 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 70ch;
+}

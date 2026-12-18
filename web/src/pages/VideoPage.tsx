@@ -288,7 +288,7 @@ function Results({ analysis }: { analysis: Analysis }) {
         </p>
       </header>
 
-      <section className="map-section" aria-label="Watch map">
+      <section className="map-section" aria-label="Watch map" data-tour="map">
         <WatchMap
           duration={analysis.video.duration_s}
           stretches={stretches}
@@ -299,14 +299,14 @@ function Results({ analysis }: { analysis: Analysis }) {
         <WatchMapLegend />
       </section>
 
-      <p className="summary">
+      <p className="summary" data-tour="summary">
         Watch <strong>{duration(playlist.total_s)}</strong> instead of {duration(playlist.original_s)}. Curio
         estimates this covers about {Math.round(playlist.coverage_estimate * 100)}% of what the video teaches
         <span className="muted"> (an AI estimate, not a measurement)</span>.
       </p>
 
       <div className="watch">
-        <div className="watch__main">
+        <div className="watch__main" data-tour="player">
           <Player videoId={analysis.video.video_id} clip={clip} onTime={setTime} onClipEnd={onClipEnd} />
           {current && (
             <NowPlaying
@@ -352,7 +352,7 @@ function Results({ analysis }: { analysis: Analysis }) {
           )}
         </div>
 
-        <aside className="playlist" aria-labelledby="playlist-heading">
+        <aside className="playlist" aria-labelledby="playlist-heading" data-tour="playlist">
           <h2 id="playlist-heading">Your playlist</h2>
           <p className="muted">
             {segs.length} parts, {duration(segs.reduce((n, s) => n + s.duration_s, 0))}. {done} of {segs.length}{' '}
@@ -403,7 +403,7 @@ function Results({ analysis }: { analysis: Analysis }) {
         </aside>
       </div>
 
-      <section className="overview">
+      <section className="overview" data-tour="overview">
         <h2>What this video covers</h2>
         <p>{analysis.overview}</p>
         {analysis.key_concepts.length > 0 && (
@@ -563,6 +563,7 @@ function TabButton(props: { id: Tab; tab: Tab; setTab: (t: Tab) => void; childre
       aria-selected={selected}
       aria-controls={`panel-${props.id}`}
       className="tab"
+      data-tour={`tab-${props.id}`}
       onClick={() => props.setTab(props.id)}
     >
       {props.children}

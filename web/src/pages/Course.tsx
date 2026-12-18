@@ -138,10 +138,10 @@ function CurriculumPanel({ course, onChange }: { course: Course; onChange: () =>
   }
   const built = course.plan?.status === 'done' ? (course.plan.order ?? 'lectures') : null
   return (
-    <section className="curriculum" aria-labelledby="curriculum-heading">
+    <section className="curriculum" aria-labelledby="curriculum-heading" data-tour="curriculum">
       <h2 id="curriculum-heading">Curriculum: {cur.goal}</h2>
       <GoalEditor course={course} onChange={onChange} />
-      <div className="curriculum__order">
+      <div className="curriculum__order" data-tour="curriculum-order">
         <span className="muted">Order:</span>
         <fieldset className="segmented" disabled={busy}>
           <legend className="visually-hidden">Order</legend>
@@ -237,7 +237,7 @@ function GoalEditor({ course, onChange }: { course: Course; onChange: () => void
   }
   const changed = text.trim() !== goal.trim()
   return (
-    <details className="curriculum__why">
+    <details className="curriculum__why" data-tour="curriculum-goal">
       <summary>Change the goal</summary>
       <p className="hint">
         The playlist is picked for the goal and checked against the ideas it names: name what you want and how (for
@@ -392,7 +392,7 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
   )
 
   return (
-    <section className="course__plan" aria-labelledby="plan-heading">
+    <section className="course__plan" aria-labelledby="plan-heading" data-tour="course-plan">
       {err && (
         <p className="form-error" role="alert">
           {err}
@@ -777,7 +777,7 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
           )}
         </div>
 
-        <aside className="playlist" aria-labelledby="course-playlist-heading">
+        <aside className="playlist" aria-labelledby="course-playlist-heading" data-tour="course-playlist">
           <h2 id="course-playlist-heading">Course playlist</h2>
           <p className="muted">
             {parts.length} parts, {duration(total)}. {done} of {parts.length} watched.
@@ -1182,6 +1182,7 @@ function CourseTabButton(props: {
       aria-selected={selected}
       aria-controls={`course-panel-${props.id}`}
       className="tab"
+      data-tour={`course-tab-${props.id}`}
       onClick={() => props.setTab(props.id)}
     >
       {props.children}

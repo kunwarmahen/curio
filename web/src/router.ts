@@ -10,6 +10,7 @@ export type Route =
   | { name: 'queue' }
   | { name: 'gpu' }
   | { name: 'review' }
+  | { name: 'guide' }
 
 const PAGES: Record<string, Route> = {
   review: { name: 'review' },
@@ -17,6 +18,7 @@ const PAGES: Record<string, Route> = {
   videos: { name: 'videos' },
   queue: { name: 'queue' },
   gpu: { name: 'gpu' },
+  guide: { name: 'guide' },
 }
 
 function parse(path: string): Route {

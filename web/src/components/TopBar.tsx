@@ -16,6 +16,7 @@ const ITEMS: { path: string; label: string; hint: string; route: Route['name']; 
   { path: '/queue', label: 'Queue', hint: 'Waiting for tonight', route: 'queue', count: 'queued' },
   { path: '/gpu', label: 'GPU', hint: 'Who is using it right now', route: 'gpu' },
   { path: '/review', label: 'Review flashcards', hint: 'Cards due today', route: 'review', count: 'due' },
+  { path: '/guide', label: 'Walkthroughs', hint: 'Tours of every page, any time', route: 'guide' },
 ]
 
 /** The bar on every page: the logo (home) and a menu that stays hidden until opened. */
@@ -69,6 +70,7 @@ export function TopBar() {
         ref={button}
         type="button"
         className="topbar__menu"
+        data-tour="menu"
         aria-expanded={open}
         aria-controls="site-menu"
         onClick={() => setOpenOn(open ? null : route)}

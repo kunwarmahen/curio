@@ -22,7 +22,11 @@ export function VideosPage() {
           Nothing yet. <a {...linkProps('/')}>Paste a video</a> and its playlist will be here.
         </p>
       )}
-      {videos && <VideoList videos={videos} />}
+      {videos && videos.length > 0 && (
+        <div data-tour="videos">
+          <VideoList videos={videos} />
+        </div>
+      )}
     </main>
   )
 }
@@ -64,14 +68,18 @@ export function QueuePage() {
     <main className="page">
       <h1>Queue</h1>
       {queue && (
-        <p className="muted page__lede">
+        <p className="muted page__lede" data-tour="queue">
           Videos queued for later are analyzed one at a time {queueHours(queue.window_start, queue.window_end)},
           while the GPU is free, with their notes and quiz written right after.
         </p>
       )}
       {queue === null && <p className="muted">Loading…</p>}
       {queue && queue.items.length === 0 && <p className="muted">Nothing is waiting. Use “Queue for later” on the first page.</p>}
-      {queue && goal && <QueueList queue={queue} onChange={load} goal={goal} />}
+      {queue && goal && queue.items.length > 0 && (
+        <div data-tour="queue-list">
+          <QueueList queue={queue} onChange={load} goal={goal} />
+        </div>
+      )}
     </main>
   )
 }

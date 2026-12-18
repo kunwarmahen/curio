@@ -9,9 +9,11 @@ import {
   type QueueStatus,
   type RecentVideo,
 } from '../api'
+import { PlanCurriculum } from '../components/Courses'
 import { VideoList } from '../components/VideoList'
 import { PROFILES, isPlaylistLink, playlistOfVideo, queueHours } from '../format'
 import { linkProps, navigate } from '../router'
+import { markOffered, startTour, useOffered, useTourState } from '../tours'
 
 const WATCH_TIMES = [10, 15, 20, 30, 45]
 
@@ -28,7 +30,9 @@ export function Home() {
   const [queue, setQueue] = useState<QueueStatus | null>(null)
   const [showMore, setShowMore] = useState(false)
   const [deck, setDeck] = useState<FlashcardDeck | null>(null)
-  const [courses, setCourses] = useState<Course[]>([])
+  const [courses, setCourses] = useState<Course[] | null>(null)
+  const offered = useOffered()
+  const touring = !!useTourState()
   const prefs: Preferences = { profile, custom_objective: goal.trim(), target_minutes: minutes }
 
   const loadQueue = useCallback(() => {
@@ -38,7 +42,7 @@ export function Home() {
   useEffect(() => {
     api.recent().then(setRecent, () => setRecent([]))
     api.flashcards(undefined, 0).then(setDeck, () => {})
-    api.courses().then(setCourses, () => {})
+    api.courses().then(setCourses, () => setCourses([]))
     loadQueue()
     // Start from the goal used last time (saved on the server, so every device shares it).
     api.defaultPreferences().then((p) => {
@@ -60,6 +64,8 @@ export function Home() {
     return () => window.clearInterval(timer)
   }, [hasItems, loadQueue])
 
+  // Nothing analyzed and no course: finding videos on YouTube comes first.
+  const empty = recent?.length === 0 && courses?.length === 0
   const playlist = isPlaylistLink(url)
   const inPlaylist = !playlist && playlistOfVideo(url)
 
@@ -109,6 +115,22 @@ export function Home() {
 
   return (
     <main className="home">
+      {!offered && !touring && (
+        <div className="welcome" role="region" aria-label="Welcome">
+          <p>
+            <strong>New to Curio?</strong> A two-minute walkthrough shows you around. Walkthroughs of every page stay
+            in the menu.
+          </p>
+          <div className="welcome__buttons">
+            <button type="button" className="button-primary" onClick={() => startTour('start')}>
+              Show me around
+            </button>
+            <button type="button" className="button-quiet" onClick={markOffered}>
+              No thanks
+            </button>
+          </div>
+        </div>
+      )}
       <header className="home__intro">
         <h1>Find the parts of a long video worth your time.</h1>
         <p className="lede">
@@ -117,11 +139,13 @@ export function Home() {
         </p>
       </header>
 
+      {empty && <PlanCurriculum start />}
+
       <form className="analyze" onSubmit={submit} noValidate>
         <label className="field-label" htmlFor="url">
-          YouTube link
+          {empty ? 'Or paste a YouTube link you have' : 'YouTube link'}
         </label>
-        <div className="analyze__row">
+        <div className="analyze__row" data-tour="analyze">
           <input
             id="url"
             type="url"
@@ -155,7 +179,7 @@ export function Home() {
             from the best parts of all of them.
           </p>
         ) : (
-          <div className="analyze__later">
+          <div className="analyze__later" data-tour="later">
             <button type="button" className="button-quiet" onClick={() => start('queue')} disabled={!!busy}>
               {busy === 'queue' ? 'Adding…' : 'Queue for later'}
             </button>
@@ -175,7 +199,7 @@ export function Home() {
           </div>
         )}
 
-        <fieldset className="goal">
+        <fieldset className="goal" data-tour="goal">
           <legend className="field-label">What are you watching for?</legend>
           <div className="segmented">
             {(Object.keys(PROFILES) as Profile[]).map((p) => (
@@ -196,6 +220,7 @@ export function Home() {
 
         <details
           className="more-options"
+          data-tour="more-options"
           open={showMore}
           onToggle={(e) => setShowMore((e.currentTarget as HTMLDetailsElement).open)}
         >
@@ -243,7 +268,7 @@ export function Home() {
 
       {queue && queue.items.length > 0 && <QueueLine queue={queue} />}
 
-      <section className="recent" aria-labelledby="recent-heading">
+      <section className="recent" aria-labelledby="recent-heading" data-tour="recent">
         <h2 id="recent-heading">Recently analyzed</h2>
         {recent === null && <p className="muted">Loading…</p>}
         {recent?.length === 0 && (
@@ -254,7 +279,7 @@ export function Home() {
             <VideoList videos={recent.slice(0, 3)} />
             <p className="recent__more">
               <a {...linkProps('/videos')}>All videos</a>
-              {courses.length > 0 && (
+              {courses && courses.length > 0 && (
                 <>
                   {' · '}
                   <a {...linkProps('/courses')}>

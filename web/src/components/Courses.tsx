@@ -26,8 +26,7 @@ export function CourseList({ courses, recent }: { courses: Course[]; recent: Rec
   const [title, setTitle] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-
-  if (!courses.length && recent.length < 2) return null
+  const empty = !courses.length && !recent.length
 
   const toggle = (id: string, on: boolean) =>
     setPicked((prev) => {
@@ -51,14 +50,15 @@ export function CourseList({ courses, recent }: { courses: Course[]; recent: Rec
 
   return (
     <section className="courses" aria-labelledby="courses-heading">
+      {empty && <PlanCurriculum start tourId="plan" />}
       <h2 id="courses-heading">Courses</h2>
       {courses.length === 0 && (
-        <p className="muted">
-          Paste a YouTube playlist link above to add a whole course. Curio queues its lectures and builds one
-          playlist from the best parts of all of them.
+        <p className="muted" data-tour="courses">
+          {empty ? 'Or paste' : 'Paste'} a YouTube playlist link on the <a {...linkProps('/')}>first page</a> to add
+          a whole course. Curio queues its lectures and builds one playlist from the best parts of all of them.
         </p>
       )}
-      <ul className="courses__list">
+      <ul className="courses__list" data-tour={courses.length ? 'courses' : undefined}>
         {courses.map((c) => (
           <li key={c.id}>
             <a className="courses__item" {...linkProps(`/c/${c.id}`)}>
@@ -71,10 +71,10 @@ export function CourseList({ courses, recent }: { courses: Course[]; recent: Rec
           </li>
         ))}
       </ul>
-      {(courses.length >= 1 || recent.length >= 2) && <PlanCurriculum />}
+      {!empty && <PlanCurriculum />}
       {courses.length >= 2 && <CombineCourses courses={courses} />}
       {recent.length >= 2 && (
-        <details className="courses__group">
+        <details className="courses__group" data-tour="group">
           <summary>Make a course from videos you've analyzed</summary>
           <ul className="courses__pick">
             {recent.map((r) => (
@@ -125,8 +125,9 @@ function youtubeUrl(c: CurriculumCandidate): string {
 }
 
 /** A curriculum: one goal across courses and videos from the library. Curio suggests
- *  what to include; the learner confirms and picks how it's ordered. */
-function PlanCurriculum() {
+ *  what to include; the learner confirms and picks how it's ordered. With `start` (an
+ *  empty library) it's where a newcomer begins: YouTube is all there is to search. */
+export function PlanCurriculum({ start = false, tourId = 'start' }: { start?: boolean; tourId?: string }) {
   const [goal, setGoal] = useState('')
   const [title, setTitle] = useState('')
   const [order, setOrder] = useState<CurriculumOrder>('lectures')
@@ -204,17 +205,37 @@ function PlanCurriculum() {
     }
   }
 
-  return (
-    <details className="courses__group">
-      <summary>Plan a curriculum</summary>
+  const intro = start ? (
+    <>
+      <h2 id="start-heading">Don’t know where to start?</h2>
       <p className="hint">
+        Say what you want to learn and press <strong>Find on YouTube</strong>. Curio finds courses and long lectures
+        on it and says why each is worth watching. Tick the ones you like and make a curriculum: their lectures are
+        analyzed tonight, and it puts them in one playlist, from the basics up. Name what you want and how (for
+        example “Python for data analysis, from zero, with practice”).
+      </p>
+    </>
+  ) : (
+    <p className="hint">
         Say what you want to learn. Curio suggests courses and videos from your library, you choose, and it puts them in
         the order they build on each other: one playlist that leaves out repeats and what you've already watched.
         The playlist is picked for this goal, so name the ideas you want and how (for example “deep learning from the
         math up: linear algebra, how networks learn, building them in code”). <strong>Find on YouTube</strong> looks
         for courses and lectures you don't have yet.
-      </p>
-      <div className="courses__group-row">
+    </p>
+  )
+  const body = (
+    <>
+      {intro}
+      <form
+        className="courses__group-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (busy || !goal.trim()) return
+          if (start) find()
+          else load('suggest')
+        }}
+      >
         <label className="visually-hidden" htmlFor="curriculum-goal">
           What do you want to learn?
         </label>
@@ -225,25 +246,29 @@ function PlanCurriculum() {
           value={goal}
           onChange={(e) => setGoal(e.target.value)}
         />
+        {!start && (
+          <>
+            <button type="submit" className="button-primary" disabled={!!busy || !goal.trim()}>
+              {busy === 'suggest' ? 'Looking through your library…' : 'Suggest'}
+            </button>
+            <button type="button" className="button-quiet" disabled={!!busy} onClick={() => load('list')}>
+              {busy === 'list' ? 'Loading…' : 'Pick them myself'}
+            </button>
+          </>
+        )}
         <button
-          type="button"
-          className="button-primary"
+          type={start ? 'submit' : 'button'}
+          className={start ? 'button-primary' : 'button-quiet'}
           disabled={!!busy || !goal.trim()}
-          onClick={() => load('suggest')}
+          onClick={start ? undefined : find}
         >
-          {busy === 'suggest' ? 'Looking through your library…' : 'Suggest'}
+          {busy === 'find' ? 'Searching YouTube… (about half a minute)' : 'Find on YouTube'}
         </button>
-        <button type="button" className="button-quiet" disabled={!!busy} onClick={() => load('list')}>
-          {busy === 'list' ? 'Loading…' : 'Pick them myself'}
-        </button>
-        <button type="button" className="button-quiet" disabled={!!busy || !goal.trim()} onClick={find}>
-          {busy === 'find' ? 'Searching YouTube…' : 'Find on YouTube'}
-        </button>
-      </div>
+      </form>
       {cands && (
         <>
           {cands.length === 0 ? (
-            <p className="muted">Nothing in your library yet.</p>
+            <p className="muted">{start ? 'Nothing found yet.' : 'Nothing in your library yet.'}</p>
           ) : (
             <ul className="courses__pick curriculum__pick">
               {cands.map((c) => (
@@ -277,6 +302,7 @@ function PlanCurriculum() {
             <p className="hint">
               What you picked from YouTube joins your library, and its lectures are queued for tonight's analysis. The
               curriculum fills in as they're analyzed.
+              {start && ' To start on the first lecture sooner, open the Queue in the menu and analyze it now.'}
             </p>
           )}
           <div className="curriculum__goal-help">
@@ -348,6 +374,16 @@ function PlanCurriculum() {
           {err}
         </p>
       )}
+    </>
+  )
+  return start ? (
+    <section className="start" aria-labelledby="start-heading" data-tour={tourId}>
+      {body}
+    </section>
+  ) : (
+    <details className="courses__group" data-tour="plan">
+      <summary>Plan a curriculum</summary>
+      {body}
     </details>
   )
 }
@@ -374,7 +410,7 @@ function CombineCourses({ courses }: { courses: Course[] }) {
   }
 
   return (
-    <details className="courses__group">
+    <details className="courses__group" data-tour="combine">
       <summary>Combine courses into a learning path</summary>
       <p className="hint">
         Tick courses in the order to take them. The path is a course of its own: one playlist across all their

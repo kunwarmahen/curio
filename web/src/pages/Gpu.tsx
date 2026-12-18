@@ -226,7 +226,7 @@ export function GpuPage() {
       {gpu === null && !err && <p className="muted">Reading the GPU…</p>}
       {gpu && (
         <>
-          <p className="gpu__verdict" role="status">
+          <p className="gpu__verdict" role="status" data-tour="gpu">
             {verdict(gpu)} <span className="muted">Checked at {new Date(gpu.checked_at).toLocaleTimeString()}.</span>
           </p>
           <div className="gpu__cards">

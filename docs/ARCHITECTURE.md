@@ -96,8 +96,10 @@ curio/
 │
 ├── web/                      React + Vite + TypeScript frontend
 │   └── src/                  pages (Home, VideoPage, Course, Lists: Courses/Videos/Queue,
-│                             Review), TopBar (logo + hidden menu), WatchMap, Player, Ask,
-│                             Quiz, Flashcards, api.ts, a small history router
+│                             Review, Guide: walkthroughs), TopBar (logo + hidden menu),
+│                             WatchMap, Player, Ask, Quiz, Flashcards, Tour (the tour
+│                             overlay), tours.ts (every walkthrough's steps), api.ts, a
+│                             small history router
 └── tests/                    pytest; no network, LLM mocked
 ```
 

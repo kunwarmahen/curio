@@ -13,6 +13,7 @@
 | Phase 3: Interactive learning | ✅ Ask the Video, quizzes and flashcards with spaced repetition, a remembered default goal, segment completion tracking, and saved custom playlists |
 | Overnight queue | ✅ queue videos any time; analyzed 1–7 AM while the GPU is idle; a paused analysis resumes after its last finished step |
 | Phase 4: Multi-video intelligence | ✅ learning paths across courses, courses from YouTube playlists, one course playlist across lectures without repeats (every verdict shown) that you can edit, pin and reorder (rebuilds prefer what you haven't watched), an "easy to miss" checklist, Ask the course, and a course quiz and flashcards; curricula across courses: Curio suggests sources for a goal, orders them by what builds on what (whole lectures or section by section), and skips what you've watched anywhere |
+| Newcomers | ✅ an empty library starts from Find on YouTube; walkthroughs of every page in the menu |
 
 ## Phase 1 log (2026-11-23)
 
@@ -1293,7 +1294,32 @@ ReAct left and nothing said why.
   match of another video playing in the player with a way back, and the course page.
 - 8 new tests.
 
+### Where to begin, and walkthroughs (2026-12-18)
+- A newcomer with an empty library saw no way to find videos: Plan a curriculum only
+  appeared with a course or two analyzed videos, and the Courses section was hidden.
+  Now an empty library opens the first page (and the Courses page) with **Don't know
+  where to start?**: a goal and **Find on YouTube**, without Suggest and Pick them
+  myself (there is nothing to suggest from). Plan a curriculum shows on the Courses
+  page for any library. Web only: the server already made a curriculum from YouTube
+  picks alone.
+- **Walkthroughs** (`/guide`, in the menu): 11 tours, 39 steps, covering every page.
+  Each step names a page (or the newest video, a course with its playlist built, a
+  curriculum) and a `data-tour` element; the overlay goes there, waits up to 4 s for the
+  element, opens folds and tabs, and rings it. A missing element shows the step's
+  "missing" text; a tour whose page doesn't exist yet shows one card and moves on.
+  **Tour the whole site** chains them. A first visit is offered the getting-started
+  tour; taken tours and the offer are kept in localStorage, the running tour in
+  sessionStorage (it survives a reload).
+- Checked in a browser: the whole-site tour on a copy of the live library (every step
+  found its element, no page errors) and on an empty one at phone width, and Find on
+  YouTube from an empty library ("Python for data analysis, from zero, with practice":
+  38 s, freeCodeCamp's course and four long lectures with reasons) through Make the
+  curriculum, which opened the curriculum with its 6 lectures queued.
+- Tours are web only; no new tests on the server side.
+
 ### Known gaps / next steps
+- Walkthroughs are written by hand against the pages: a renamed button or moved
+  section needs its tour step updated (a missing element falls back to the text).
 - More on this idea matches the newest analysis of each video only; a video analyzed
   for two goals contributes one set of sections.
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the

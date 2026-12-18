@@ -15,10 +15,14 @@ else your videos teach it, explains it from all of them, and looks for more on Y
 does the same across every lecture of a course, leaving out what one lecture repeats
 from another.
 
+Don't know any videos yet? Say what you want to learn and Curio finds courses and
+lectures on YouTube for it, then turns the ones you pick into one curriculum.
+
 It runs on your own computer, with a local model through Ollama (your GPU) or with
 Claude (an Anthropic API key). It never downloads video or audio.
 
 - [Getting started](#getting-started)
+- [Where to begin, and walkthroughs](#where-to-begin-and-walkthroughs)
 - [Analyze a video](#analyze-a-video)
 - [The video page](#the-video-page)
 - [Flashcard review](#flashcard-review)
@@ -75,6 +79,29 @@ uv run curio api                           # → http://127.0.0.1:8470
 ```
 
 This keeps its data in `data/curio.db`, separate from the container's.
+
+## Where to begin, and walkthroughs
+
+**Don't know any videos to start with?** While your library is empty, the first page
+opens with **Don't know where to start?**: say what you want to learn, in your own
+words ("Python for data analysis, from zero, with practice"), and press **Find on
+YouTube**. In about half a minute Curio lists courses (playlists) and long lectures on
+it, each with its channel, length and why it's worth watching. Tick the ones you like
+and press **Make the curriculum**: they join your library, their lectures are queued for
+tonight, and the curriculum's page builds one playlist from them, from the basics up.
+To start sooner, open the Queue and analyze the first lecture now. Once you have
+videos, the same search is on the Courses page under **Plan a curriculum**, next to
+your library (see [Curricula](#curricula)).
+
+**Walkthroughs.** A first visit offers a two-minute tour. Every tour stays in the menu
+under **Walkthroughs**, to take again whenever you like: getting started, the first
+page, your videos, a video's page, the Courses page, a course's page, a curriculum, the
+queue, the GPU page, flashcard review, and using Curio from your phone. **Tour the
+whole site** takes them all in one go. A tour goes to each page and puts a highlighter
+ring round the part it explains, opening tabs and folds as it goes; it uses your own
+videos and courses and changes nothing. A tour with nothing to show yet (no video
+analyzed, say) says so and moves on; each one can also be read as text on the
+Walkthroughs page. Which tours you've taken is remembered per device.
 
 ## Analyze a video
 

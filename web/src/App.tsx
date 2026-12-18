@@ -1,6 +1,8 @@
 import { TopBar } from './components/TopBar'
+import { TourOverlay } from './components/Tour'
 import { CoursePage } from './pages/Course'
 import { GpuPage } from './pages/Gpu'
+import { GuidePage } from './pages/Guide'
 import { Home } from './pages/Home'
 import { CoursesPage, QueuePage, VideosPage } from './pages/Lists'
 import { Review } from './pages/Review'
@@ -24,6 +26,8 @@ function Page({ route }: { route: Route }) {
       return <GpuPage />
     case 'review':
       return <Review />
+    case 'guide':
+      return <GuidePage />
     default:
       return <Home />
   }
@@ -35,6 +39,7 @@ export function App() {
     <>
       <TopBar />
       <Page route={route} />
+      <TourOverlay />
     </>
   )
 }
