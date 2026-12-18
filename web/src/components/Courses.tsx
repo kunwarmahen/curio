@@ -50,7 +50,7 @@ export function CourseList({ courses, recent }: { courses: Course[]; recent: Rec
 
   return (
     <section className="courses" aria-labelledby="courses-heading">
-      {empty && <PlanCurriculum start tourId="plan" />}
+      {empty && <PlanCurriculum mode="start" tourId="plan" />}
       <h2 id="courses-heading">Courses</h2>
       {courses.length === 0 && (
         <p className="muted" data-tour="courses">
@@ -125,9 +125,17 @@ function youtubeUrl(c: CurriculumCandidate): string {
 }
 
 /** A curriculum: one goal across courses and videos from the library. Curio suggests
- *  what to include; the learner confirms and picks how it's ordered. With `start` (an
- *  empty library) it's where a newcomer begins: YouTube is all there is to search. */
-export function PlanCurriculum({ start = false, tourId = 'start' }: { start?: boolean; tourId?: string }) {
+ *  what to include; the learner confirms and picks how it's ordered. Two short forms
+ *  search YouTube only: `start`, where a newcomer with an empty library begins, and
+ *  `new`, for a topic the library doesn't cover yet. */
+export function PlanCurriculum({
+  mode = 'library',
+  tourId = mode,
+}: {
+  mode?: 'library' | 'start' | 'new'
+  tourId?: string
+}) {
+  const start = mode !== 'library' // YouTube only
   const [goal, setGoal] = useState('')
   const [title, setTitle] = useState('')
   const [order, setOrder] = useState<CurriculumOrder>('lectures')
@@ -157,7 +165,7 @@ export function PlanCurriculum({ start = false, tourId = 'start' }: { start?: bo
     setErr('')
     try {
       const found = await api.findCurriculum(goal)
-      const library = (cands ?? (await api.curriculumCandidates())).filter((c) => !isFound(c))
+      const library = start ? [] : (cands ?? (await api.curriculumCandidates())).filter((c) => !isFound(c))
       setCands([...found, ...library])
       if (!cands) setPicked(new Set())
       if (!found.length) setErr('YouTube had nothing worth adding for this goal.')
@@ -205,7 +213,16 @@ export function PlanCurriculum({ start = false, tourId = 'start' }: { start?: bo
     }
   }
 
-  const intro = start ? (
+  const intro =
+    mode === 'new' ? (
+      <>
+        <h2 id="new-heading">Learn something new</h2>
+        <p className="hint">
+          A topic your videos don’t cover yet? Say what you want to learn and Curio finds courses and long lectures
+          on YouTube; the ones you tick become a curriculum, in order from the basics up.
+        </p>
+      </>
+    ) : mode === 'start' ? (
     <>
       <h2 id="start-heading">Don’t know where to start?</h2>
       <p className="hint">
@@ -377,7 +394,7 @@ export function PlanCurriculum({ start = false, tourId = 'start' }: { start?: bo
     </>
   )
   return start ? (
-    <section className="start" aria-labelledby="start-heading" data-tour={tourId}>
+    <section className={`start start--${mode}`} aria-labelledby={`${mode}-heading`} data-tour={tourId}>
       {body}
     </section>
   ) : (

@@ -89,9 +89,14 @@ YouTube**. In about half a minute Curio lists courses (playlists) and long lectu
 it, each with its channel, length and why it's worth watching. Tick the ones you like
 and press **Make the curriculum**: they join your library, their lectures are queued for
 tonight, and the curriculum's page builds one playlist from them, from the basics up.
-To start sooner, open the Queue and analyze the first lecture now. Once you have
-videos, the same search is on the Courses page under **Plan a curriculum**, next to
-your library (see [Curricula](#curricula)).
+To start sooner, open the Queue and analyze the first lecture now.
+
+**Something new, when your videos are about other things?** Once you have videos, the
+first page has **Learn something new** under the link field: the same search, YouTube
+only, so your library on other topics doesn't get in the way. To mix what you have
+with what YouTube has, use **Plan a curriculum** on the Courses page instead: there
+**Suggest** looks through your library and **Find on YouTube** adds courses you don't
+have, side by side (see [Curricula](#curricula)).
 
 **Walkthroughs.** A first visit offers a two-minute tour. Every tour stays in the menu
 under **Walkthroughs**, to take again whenever you like: getting started, the first

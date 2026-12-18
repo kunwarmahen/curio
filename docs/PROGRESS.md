@@ -1316,6 +1316,13 @@ ReAct left and nothing said why.
   38 s, freeCodeCamp's course and four long lectures with reasons) through Make the
   curriculum, which opened the curriculum with its 6 lectures queued.
 - Tours are web only; no new tests on the server side.
+- **Learn something new**: a library on other topics hid the way to a new one (Plan a
+  curriculum, folded on the Courses page, where Suggest searches the library first). The
+  first page of a non-empty library now has the same short YouTube-only search under
+  the link field. Checked on the library copy: "Build a mobile app with React Native,
+  from zero" found 5 courses and a long lecture in 39 s, none from the library. The
+  getting-started and first-page tours point at whichever box the page has (a step's
+  target can name several: `start|new`).
 
 ### Known gaps / next steps
 - Walkthroughs are written by hand against the pages: a renamed button or moved

@@ -7,7 +7,8 @@ export type Where = string | { find: 'video' | 'course' | 'curriculum' }
 export interface TourStep {
   /** The page to show; omitted, the step stays on the page the step before it showed. */
   at?: Where
-  /** The element to point at: its data-tour attribute. Omitted, the card stands alone. */
+  /** The element to point at: its data-tour attribute, or several as 'a|b' (the first
+   *  on the page wins). Omitted, the card stands alone. */
   target?: string
   /** Press the element first (a tab, so its panel shows); a closed fold is opened anyway. */
   click?: boolean
@@ -46,15 +47,13 @@ export const TOURS: Tour[] = [
           'about two minutes. Leave it any time: every walkthrough stays in the menu, under Walkthroughs.',
       },
       {
-        target: 'start',
-        title: 'No videos yet? Start here',
+        target: 'start|new',
+        title: 'Something new to learn? Start here',
         body:
           'Say what you want to learn and press Find on YouTube. Curio finds courses and long lectures on it and ' +
           'says why each is worth watching. Tick the ones you like and make a curriculum: their lectures are ' +
-          'analyzed tonight, and the next morning you have one playlist, from the basics up.',
-        missing:
-          'You already have videos, so this lives on the Courses page, under Plan a curriculum, with your ' +
-          'library and YouTube side by side.',
+          'analyzed tonight, and the next morning you have one playlist, from the basics up. It works the same ' +
+          'whether your library is empty or full of other topics.',
       },
       {
         target: 'analyze',
@@ -111,11 +110,12 @@ export const TOURS: Tour[] = [
           'again to redo it.',
       },
       {
-        target: 'start',
-        title: 'Don’t know where to start?',
+        target: 'start|new',
+        title: 'Learn something new',
         body:
-          'While your library is empty, this box finds courses and lectures on YouTube for what you want to learn.',
-        missing: 'Once you have videos this moves to the Courses page, under Plan a curriculum.',
+          'For a topic none of your videos cover (or when you have none yet): this box finds courses and lectures ' +
+          'on YouTube for what you want to learn, and the ones you tick become a curriculum. Your library is left ' +
+          'out of it; to mix the two, use Plan a curriculum on the Courses page.',
       },
       {
         target: 'recent',
@@ -251,7 +251,8 @@ export const TOURS: Tour[] = [
         body:
           'Say what you want to learn. Suggest ticks what in your library helps, with a reason; Find on YouTube ' +
           'looks for courses you do not have yet. Make the curriculum orders them from the basics up. Name the ' +
-          'ideas you want in the goal: the playlist is chosen for them.',
+          'ideas you want in the goal: the playlist is chosen for them. For a topic your library does not cover, ' +
+          'Learn something new on the first page searches YouTube alone.',
       },
       {
         target: 'group',

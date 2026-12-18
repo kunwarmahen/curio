@@ -2505,6 +2505,10 @@ button.stretch:hover,
 .courses .start {
   margin: 0 0 3rem;
 }
+.start--new {
+  margin-top: 3rem;
+  border-left-color: var(--rule-strong);
+}
 
 /* The first visit's offer of a walkthrough. */
 .welcome {

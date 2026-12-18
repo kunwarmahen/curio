@@ -69,10 +69,14 @@ export function TourOverlay() {
         setFound({ key, el: null, absent: false })
         return
       }
+      const selector = step.target
+        .split('|')
+        .map((t) => `[data-tour="${t}"]`)
+        .join(', ')
       const started = Date.now()
       const look = () => {
         if (cancelled) return
-        const el = [...document.querySelectorAll(`[data-tour="${step.target}"]`)].find(visible)
+        const el = [...document.querySelectorAll(selector)].find(visible)
         if (el) {
           // A fold it sits in is opened; one it is (or a tab) is pressed when the step says so.
           let fold = el.parentElement?.closest('details:not([open])')

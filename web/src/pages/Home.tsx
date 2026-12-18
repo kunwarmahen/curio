@@ -139,7 +139,7 @@ export function Home() {
         </p>
       </header>
 
-      {empty && <PlanCurriculum start />}
+      {empty && <PlanCurriculum mode="start" />}
 
       <form className="analyze" onSubmit={submit} noValidate>
         <label className="field-label" htmlFor="url">
@@ -256,6 +256,8 @@ export function Home() {
           </label>
         </details>
       </form>
+
+      {recent && courses && !empty && <PlanCurriculum mode="new" />}
 
       {deck && deck.due > 0 && (
         <a className="due" {...linkProps('/review')}>
