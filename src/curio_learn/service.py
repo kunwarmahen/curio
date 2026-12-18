@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
 
+from curio_learn.analysis import prompts
 from curio_learn.analysis.ask import answer_question
 from curio_learn.analysis.course import Lecture, build_course_plan, custom_course_parts
 from curio_learn.analysis.course_ask import LectureText, answer_course_question, course_passages
@@ -25,6 +26,16 @@ from curio_learn.analysis.curriculum import (
     rank_found,
     source_edges,
     suggest_sources,
+)
+from curio_learn.analysis.idea import (
+    IDEA_VERSION,
+    IdeaText,
+    SectionDoc,
+    explain_idea,
+    find_related,
+    group_related,
+    section_docs,
+    youtube_query,
 )
 from curio_learn.analysis.notes import generate_notes, scope_key, scope_sections, to_markdown
 from curio_learn.analysis.pipeline import AnalysisPipeline
@@ -50,11 +61,15 @@ from curio_learn.domain import (
     DueCard,
     Flashcard,
     FlashcardDeck,
+    IdeaAnswer,
+    IdeaSource,
+    IdeaTurn,
     LearningNotes,
     LearningPreferences,
     LectureState,
     NotesScope,
     QuizAttempt,
+    RelatedIdeas,
     StudySet,
     VideoAnalysis,
     VideoMetadata,
@@ -159,6 +174,8 @@ class CurioService:
         self._embedder = embedder
         self.playlists = playlists or YtDlpPlaylistProvider()
         self.search = search or YtDlpSearchProvider()
+        # Each finished analysis's sections as texts to match, by analysis id (they don't change).
+        self._idea_docs: dict[str, tuple[VideoAnalysis, list[SectionDoc]]] = {}
 
     @property
     def llm(self) -> LLMProvider:
@@ -820,6 +837,199 @@ class CurioService:
     def clear_conversation(self, analysis_id: str) -> int:
         return self.repo.clear_answers(analysis_id)
 
+    # ------------------------------------------------------ more on this idea
+
+    def _docs(self, analysis_id: str) -> tuple[VideoAnalysis, list[SectionDoc]] | None:
+        hit = self._idea_docs.get(analysis_id)
+        if hit is None:
+            analysis = self.repo.get_analysis(analysis_id)
+            if analysis is None or analysis.status != AnalysisStatus.DONE:
+                return None
+            hit = self._idea_docs[analysis_id] = (analysis, section_docs(analysis))
+        return hit
+
+    def _section_vectors(self, docs: list[SectionDoc]) -> dict[str, list[float]] | None:
+        """Embeddings of section texts, by text (saved per text; only new ones are embedded).
+        None without an embedder or when it fails: keyword matching then."""
+        emb = self.embedder
+        if emb is None or not docs:
+            return None
+        texts = list(dict.fromkeys(d.text for d in docs))
+        key = {t: hashlib.sha256(("section:" + t).encode()).hexdigest()[:32] for t in texts}
+        try:
+            saved = self.repo.phrase_vectors(emb.name, list(key.values()))
+            todo = [t for t in texts if key[t] not in saved]
+            if todo:
+                fresh = dict(zip((key[t] for t in todo), emb.embed(todo, kind="document"), strict=True))
+                self.repo.save_phrase_vectors(emb.name, fresh)
+                saved.update(fresh)
+        except Exception as exc:  # embeddings are an optional improvement
+            log.warning("Section embeddings unavailable (%s); matching ideas by keywords", exc)
+            return None
+        return {t: saved[key[t]] for t in texts}
+
+    def _idea_part(self, analysis_id: str, section_ids: list[str]) -> tuple[VideoAnalysis, list[SectionDoc]]:
+        found = self._docs(analysis_id)
+        if found is None:
+            if self.repo.get_analysis(analysis_id) is None:
+                raise KeyError(analysis_id)
+            raise AnalysisError("More on an idea is ready once the analysis has finished.")
+        analysis, docs = found
+        part = [d for d in docs if d.section_id in set(section_ids)]
+        if not part:
+            raise AnalysisError("Pick a part of the video.")
+        return analysis, part
+
+    def related_ideas(self, analysis_id: str, section_ids: list[str]) -> RelatedIdeas:
+        """Where else the library teaches the idea of a part (its sections): other sections
+        of its video, and sections of the newest analysis of every other video. No model
+        calls; embeds only sections never embedded before."""
+        analysis, part = self._idea_part(analysis_id, section_ids)
+        mine = analysis.video.video_id
+        library: list[SectionDoc] = list(self._docs(analysis_id)[1])
+        sources: dict[str, VideoAnalysis] = {}
+        for vid, aid in self.repo.library_analyses().items():
+            if vid == mine:
+                continue
+            found = self._docs(aid)
+            if found is not None:
+                sources[aid] = found[0]
+                library += found[1]
+        hits, search = find_related(part, library, self._section_vectors(library))
+        here, groups = group_related(hits, analysis_id, search)
+        courses: dict[str, list[str]] = {}
+        for d in self.repo.list_courses():
+            if self.repo.get_curriculum(d["id"]) is None:
+                for x in d["lectures"]:
+                    courses.setdefault(x["video_id"], []).append(d["title"])
+        elsewhere = [
+            IdeaSource(
+                analysis_id=aid,
+                video_id=sources[aid].video.video_id,
+                title=sources[aid].video.title,
+                channel=sources[aid].video.channel,
+                courses=courses.get(sources[aid].video.video_id, []),
+                matches=matches,
+            )
+            for aid, matches in groups
+        ]
+        return RelatedIdeas(
+            analysis_id=analysis_id,
+            section_ids=[d.section_id for d in part],
+            idea=" / ".join(d.title for d in part),
+            concepts=list(dict.fromkeys(c for d in part for c in d.concepts)),
+            here=here,
+            elsewhere=elsewhere,
+            search=search,
+            videos_searched=len(sources) + 1,
+            youtube_query=youtube_query(part),
+        )
+
+    def _idea_texts(self, related: RelatedIdeas) -> list[IdeaText]:
+        """What to read for an explanation: the part with its video's two best matches,
+        then each other video's best matches (two at most), best video first."""
+
+        def stretch(analysis: VideoAnalysis, spans: list[tuple[float, float, str]], position: int) -> IdeaText | None:
+            transcript = self.repo.get_transcript(analysis.video.video_id)
+            if transcript is None:
+                return None
+            blocks = [b for b in build_blocks(transcript.cues) if any(a - 1 <= b.start_s < z for a, z, _ in spans)]
+            if not blocks:
+                return None
+            titles = [t for _, _, t in sorted(spans)]
+            return IdeaText(position, analysis, blocks, boundary_units(transcript.cues), titles)
+
+        analysis = self._docs(related.analysis_id)[0]
+        part = [x.section for x in analysis.sections if x.section.id in set(related.section_ids)]
+        spans = [(s.start_s, s.end_s, s.title) for s in part]
+        spans += [(m.start_s, m.end_s, m.title) for m in related.here[:2]]
+        texts = [t for t in [stretch(analysis, spans, 1)] if t]
+        for src in related.elsewhere[:5]:
+            found = self._docs(src.analysis_id)
+            if found is None:
+                continue
+            t = stretch(found[0], [(m.start_s, m.end_s, m.title) for m in src.matches[:2]], len(texts) + 1)
+            if t:
+                texts.append(t)
+        return texts
+
+    def explain_idea(
+        self, analysis_id: str, section_ids: list[str], question: str = "", history: list[IdeaTurn] | None = None
+    ) -> IdeaAnswer:
+        """Explain a part's idea from the part and the library's other sections on it, or
+        answer a question about it. The first explanation is saved; follow-ups aren't."""
+        related = self.related_ideas(analysis_id, section_ids)
+        history = history or []
+        key = ""
+        if not question.strip() and not history:
+            refs = [f"{m.analysis_id}:{m.section_id}" for s in related.elsewhere[:5] for m in s.matches[:2]]
+            raw = "|".join([str(IDEA_VERSION), self.llm_key(), analysis_id, *related.section_ids, *refs])
+            key = "idea_explain:" + hashlib.sha256(raw.encode()).hexdigest()[:24]
+            saved = self.repo.get_setting(key)
+            if saved:
+                return IdeaAnswer.model_validate(saved)
+        texts = self._idea_texts(related)
+        if not texts:
+            raise AnalysisError("The transcript of this video is no longer stored.")
+        s = self.settings
+        if s.ask_context_tokens:
+            budget = s.ask_context_tokens
+        elif self.llm.name == "anthropic":
+            budget = 100000
+        else:
+            convo = sum(approx_tokens(h.question + h.answer) + 20 for h in history[-4:])
+            budget = max(2000, s.ollama_num_ctx - 2800 - 1200 - convo)
+        answer = explain_idea(
+            self.llm,
+            model=s.model_for("ask"),
+            idea=related.idea,
+            prefs=self._docs(analysis_id)[0].preferences,
+            texts=texts,
+            question=question,
+            history=history,
+            budget_tokens=budget,
+            retries=s.llm_max_retries,
+        )
+        if key:
+            self.repo.set_setting(key, answer.model_dump(mode="json"))
+        return answer
+
+    def find_idea_videos(self, topic: str) -> list[CurriculumCandidate]:
+        """Videos on YouTube that explain one idea, ranked by one model call. One search, under
+        the same daily cap as finding courses; a topic's results are reused for days."""
+        topic = " ".join(topic.split())[:80]
+        if not topic:
+            raise AnalysisError("Say what to look for.")
+        key = "youtube_idea:" + hashlib.sha256(topic.lower().encode()).hexdigest()[:16]
+        saved = self._saved_search(key)
+        if saved is not None:
+            return saved
+        self._count_search()
+        have = self._library_video_ids()
+        found = [
+            v
+            for v in self.search.search(f"{topic} explained", "any_video", 20)
+            if v.id not in have and (not v.duration_s or 3 * 60 <= v.duration_s <= 4 * 3600)
+        ][:15]
+        out: list[CurriculumCandidate] = []
+        if found:
+            try:
+                picks = rank_found(
+                    self.llm,
+                    goal=f"Understand {topic}",
+                    found=[_describe_found(r) for r in found],
+                    library=[r.video.title for r in self.repo.recent(limit=200)],
+                    model=self.settings.model_for("course"),
+                    retries=self.settings.llm_max_retries,
+                    system=prompts.IDEA_FIND_SYSTEM,
+                )
+            except LLMError as exc:
+                log.warning("Couldn't rank what YouTube found (%s); showing it in YouTube's order", exc)
+                picks = [(i, "In YouTube's order: Curio couldn't ask the model.") for i in range(len(found))]
+            out = [_found_candidate(found[i], reason) for i, reason in picks[:6]]
+        self._save_search(key, out)
+        return out
+
     # ----------------------------------------------------------------- courses
 
     def import_course(self, url: str, prefs: LearningPreferences) -> str:
@@ -1142,22 +1352,13 @@ class CurioService:
             raise AnalysisError("Say what you want to learn.")
         query = search_query(goal)
         key = "youtube_search:" + hashlib.sha256(query.lower().encode()).hexdigest()[:16]
-        saved = self.repo.get_setting(key)
-        days = self.settings.youtube_search_cache_days
-        if saved and datetime.now(UTC) - datetime.fromisoformat(saved["at"]) < timedelta(days=days):
-            return [CurriculumCandidate.model_validate(c) for c in saved["found"]]
-        today = "youtube_searches:" + datetime.now().date().isoformat()
-        count = int(self.repo.get_setting(today) or 0)
-        if count >= self.settings.youtube_searches_per_day:
-            raise AnalysisError(
-                f"Curio has searched YouTube {count} times today; searching more risks YouTube blocking this "
-                "computer. Try again tomorrow."
-            )
-        self.repo.set_setting(today, count + 1)
+        saved = self._saved_search(key)
+        if saved is not None:
+            return saved
+        self._count_search()
         library = self.curriculum_candidates()
         have_lists = {d["playlist_id"] for d in self.repo.list_courses() if d.get("playlist_id")}
-        have_videos = {x["video_id"] for d in self.repo.list_courses() for x in d["lectures"]}
-        have_videos |= {r.video.video_id for r in self.repo.recent(limit=500)}
+        have_videos = self._library_video_ids()
         playlists = [p for p in self.search.search(f"{query} course", "playlist", 15) if p.id not in have_lists]
         videos = [
             v
@@ -1203,10 +1404,36 @@ class CurioService:
                 if room[r.kind] > 0:
                     room[r.kind] -= 1
                     out.append(_found_candidate(r, reason))
-        self.repo.set_setting(
-            key, {"at": datetime.now(UTC).isoformat(), "found": [c.model_dump(mode="json") for c in out]}
-        )
+        self._save_search(key, out)
         return out
+
+    def _saved_search(self, key: str) -> list[CurriculumCandidate] | None:
+        """What a search found, if it was saved within the last days."""
+        saved = self.repo.get_setting(key)
+        days = self.settings.youtube_search_cache_days
+        if saved and datetime.now(UTC) - datetime.fromisoformat(saved["at"]) < timedelta(days=days):
+            return [CurriculumCandidate.model_validate(c) for c in saved["found"]]
+        return None
+
+    def _save_search(self, key: str, found: list[CurriculumCandidate]) -> None:
+        self.repo.set_setting(
+            key, {"at": datetime.now(UTC).isoformat(), "found": [c.model_dump(mode="json") for c in found]}
+        )
+
+    def _count_search(self) -> None:
+        """Count a YouTube search against today's cap, or refuse it when the cap is reached."""
+        today = "youtube_searches:" + datetime.now().date().isoformat()
+        count = int(self.repo.get_setting(today) or 0)
+        if count >= self.settings.youtube_searches_per_day:
+            raise AnalysisError(
+                f"Curio has searched YouTube {count} times today; searching more risks YouTube blocking this "
+                "computer. Try again tomorrow."
+            )
+        self.repo.set_setting(today, count + 1)
+
+    def _library_video_ids(self) -> set[str]:
+        have = {x["video_id"] for d in self.repo.list_courses() for x in d["lectures"]}
+        return have | {r.video.video_id for r in self.repo.recent(limit=500)}
 
     def _source_about(self, kind: str, source_id: str) -> str:
         """A course's lecture titles, or a video's overview and key concepts, for a model."""

@@ -10,8 +10,10 @@ from pydantic import BaseModel
 
 from curio_learn.errors import RateLimited, VideoUnavailable
 
-# YouTube's own search filters: playlists only, and videos over 20 minutes.
-_FILTER = {"playlist": "EgIQAw%3D%3D", "video": "EgIYAg%3D%3D"}
+# YouTube's own search filters: playlists only, videos over 20 minutes, and videos of any
+# length ("any_video", for explainers of one idea; results come back as kind "video").
+_FILTER = {"playlist": "EgIQAw%3D%3D", "video": "EgIYAg%3D%3D", "any_video": "EgIQAQ%3D%3D"}
+Kind = Literal["playlist", "video", "any_video"]
 _BLOCKED = ("429", "Too Many Requests", "confirm you", "not a bot")
 
 
@@ -28,7 +30,7 @@ class SearchResult(BaseModel):
 
 
 class SearchProvider(Protocol):
-    def search(self, query: str, kind: Literal["playlist", "video"], limit: int) -> list[SearchResult]: ...
+    def search(self, query: str, kind: Kind, limit: int) -> list[SearchResult]: ...
 
 
 def blocked(message: str) -> bool:
@@ -37,7 +39,7 @@ def blocked(message: str) -> bool:
 
 
 class YtDlpSearchProvider:
-    def search(self, query: str, kind: Literal["playlist", "video"], limit: int) -> list[SearchResult]:
+    def search(self, query: str, kind: Kind, limit: int) -> list[SearchResult]:
         import yt_dlp
 
         url = f"https://www.youtube.com/results?search_query={quote_plus(query)}&sp={_FILTER[kind]}"
@@ -57,7 +59,7 @@ class YtDlpSearchProvider:
                 continue
             out.append(
                 SearchResult(
-                    kind=kind,
+                    kind="playlist" if kind == "playlist" else "video",
                     id=e["id"],
                     title=e["title"],
                     channel=e.get("channel") or e.get("uploader") or "",

@@ -15,6 +15,7 @@ import {
 } from '../api'
 import { AskThread } from '../components/Ask'
 import { FlashcardSession } from '../components/Flashcards'
+import { MoreOnThisIdea, type IdeaClip } from '../components/Idea'
 import { QuizView } from '../components/Quiz'
 import { Player, type Clip } from '../components/Player'
 import { IMPORTANCE_LABEL, PROFILES, clock, duration, shortTitle } from '../format'
@@ -464,6 +465,7 @@ function PlanSection({ course, onChange }: { course: Course; onChange: () => voi
 interface Now {
   part: CoursePart | null
   ref: CourseRef | null // playing a section that isn't a part (from the checklist or a repeat)
+  away?: IdeaClip | null // playing a video outside the course (from "More on this idea")
 }
 
 type CourseTab = 'miss' | 'practice' | 'ask' | 'repeats' | 'lectures'
@@ -495,11 +497,14 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
     api.courseWatched(course.id).then((keys) => setWatched(new Set(keys)), () => {})
   }, [course.id])
 
+  // The part "More on this idea" is about: the one playing, else the last one played.
+  const [ideaPart, setIdeaPart] = useState<CoursePart | null>(now.part)
   const index = now.part ? parts.findIndex((p) => p.key === now.part!.key) : -1
   const label = (n: number) => lectures.get(n)?.label ?? `#${n}`
 
   const play = useCallback((part: CoursePart) => {
     setNow({ part, ref: null })
+    setIdeaPart(part)
     setClip((c) => ({
       key: part.key,
       start_s: part.start_s,
@@ -518,6 +523,7 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
           (p.section_ids.includes(ref.section_id) || (p.start_s <= ref.start_s && ref.start_s < p.end_s)),
       ) ?? null
     setNow({ part, ref: part ? null : ref })
+    if (part) setIdeaPart(part)
     setClip((c) => ({
       key: `${ref.video_id}:${ref.section_id}`,
       start_s: ref.start_s,
@@ -538,6 +544,35 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
         ? { lecture: c.lecture, video_id: c.video_id, analysis_id: c.analysis_id, section_id: part.section_ids[0], title: part.title, start_s: c.start_s, end_s: part.end_s }
         : { lecture: c.lecture, video_id: c.video_id, analysis_id: c.analysis_id, section_id: `t${c.start_s}`, title: '', start_s: c.start_s, end_s: c.start_s + 180 },
     )
+  }
+
+  /** A section or moment from "More on this idea": a lecture of the course plays as its part or
+   * section; another video plays here, marked as outside the course. */
+  const playIdea = (c: IdeaClip) => {
+    const lec = course.lectures.find((l) => l.video_id === c.video_id)
+    if (lec) {
+      playRef({
+        lecture: lec.position,
+        video_id: c.video_id,
+        analysis_id: c.analysis_id,
+        section_id: `t${c.start_s}`,
+        title: c.title,
+        start_s: c.start_s,
+        end_s: c.end_s,
+      })
+      return
+    }
+    setNow({ part: null, ref: null, away: c })
+    setClip((x) => ({
+      key: `away:${c.video_id}:${c.start_s}`,
+      start_s: c.start_s,
+      end_s: c.end_s,
+      nonce: (x?.nonce ?? 0) + 1,
+      autoplay: true,
+      video_id: c.video_id,
+    }))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('.watch')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   }
 
   const setPartWatched = (key: string, value: boolean) => {
@@ -712,6 +747,33 @@ function CoursePlayer(props: { course: Course; plan: CoursePlan; lectures: React
                 Open this lecture's page
               </a>
             </div>
+          )}
+          {now.away && (
+            <div className="now">
+              <p className="course__from">Outside this course: {now.away.video_title}</p>
+              <h2 className="now__title">{now.away.title || `From ${clock(now.away.start_s)}`}</h2>
+              <p className="muted">
+                {clock(now.away.start_s)}–{clock(now.away.end_s)}. Playing here for this idea.
+              </p>
+              <div className="now__controls">
+                {ideaPart && (
+                  <button type="button" className="button-quiet" onClick={() => play(ideaPart)}>
+                    Back to “{ideaPart.title}”
+                  </button>
+                )}
+                <a className="button-quiet" {...linkProps(`/v/${now.away.analysis_id}`)}>
+                  Open that video's page
+                </a>
+              </div>
+            </div>
+          )}
+          {ideaPart && (
+            <MoreOnThisIdea
+              analysisId={ideaPart.analysis_id}
+              sectionIds={ideaPart.section_ids}
+              title={ideaPart.title}
+              onPlay={playIdea}
+            />
           )}
         </div>
 

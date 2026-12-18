@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, api, type Analysis, type Segment } from '../api'
 import { AskPanel } from '../components/Ask'
+import { MoreOnThisIdea, type IdeaClip } from '../components/Idea'
 import { NotesPanel } from '../components/Notes'
 import { PracticePanel } from '../components/Practice'
 import { Player, type Clip } from '../components/Player'
 import { WatchMap, WatchMapLegend, type Stretch } from '../components/WatchMap'
 import { IMPORTANCE_LABEL, PROFILES, clock, duration, queueHours } from '../format'
-import { navigate } from '../router'
+import { linkProps, navigate } from '../router'
 
 export function VideoPage({ id }: { id: string }) {
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -196,11 +197,19 @@ function Results({ analysis }: { analysis: Analysis }) {
   }))
   const current = analysis.segments.find((s) => s.id === currentId) ?? null
   const index = segs.findIndex((s) => s.id === currentId)
+  // A stretch of another video playing here, from "More on this idea".
+  const [away, setAway] = useState<IdeaClip | null>(null)
+  // The part "More on this idea" is about: the one playing, else the last one played.
+  const [ideaId, setIdeaId] = useState(currentId)
+  const ideaSeg = analysis.segments.find((s) => s.id === ideaId) ?? null
+  const segmentIds = useMemo(() => new Set(analysis.segments.map((s) => s.id)), [analysis.segments])
 
   const play = useCallback((seg: { id: string; start_s: number; end_s: number }) => {
+    setAway(null)
     setCurrentId(seg.id)
+    if (segmentIds.has(seg.id)) setIdeaId(seg.id)
     setClip((c) => ({ key: seg.id, start_s: seg.start_s, end_s: seg.end_s, nonce: (c?.nonce ?? 0) + 1, autoplay: true }))
-  }, [])
+  }, [segmentIds])
 
   const toggleCompleted = (segId: string, value: boolean) => {
     setCompleted((prev) => {
@@ -222,15 +231,39 @@ function Results({ analysis }: { analysis: Analysis }) {
 
   /** Play from a moment cited in the notes to the end of its segment (or section). */
   const seek = (t: number) => {
+    setAway(null)
     const sec = analysis.sections.find((s) => s.section.start_s <= t && t < s.section.end_s)?.section
     const seg = sec ? bySection.get(sec.id) : undefined
     setCurrentId(seg?.id ?? null)
+    if (seg) setIdeaId(seg.id)
     setClip((c) => ({
       key: seg?.id ?? sec?.id ?? 'note',
       start_s: t,
       end_s: seg?.end_s ?? sec?.end_s ?? t + 60,
       nonce: (c?.nonce ?? 0) + 1,
       autoplay: true,
+    }))
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('.watch')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }
+
+  /** A section or moment from "More on this idea": this video's plays as usual, another's plays here. */
+  const playIdea = (c: IdeaClip) => {
+    if (c.video_id === analysis.video.video_id) {
+      const seg = c.title ? analysis.segments.find((s) => s.start_s <= c.start_s && c.start_s < s.end_s) : undefined
+      if (seg && seg.start_s === c.start_s) play(seg)
+      else seek(c.start_s)
+      return
+    }
+    setAway(c)
+    setCurrentId(null)
+    setClip((x) => ({
+      key: `away:${c.video_id}:${c.start_s}`,
+      start_s: c.start_s,
+      end_s: c.end_s,
+      nonce: (x?.nonce ?? 0) + 1,
+      autoplay: true,
+      video_id: c.video_id,
     }))
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     document.querySelector('.watch')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
@@ -260,7 +293,7 @@ function Results({ analysis }: { analysis: Analysis }) {
           duration={analysis.video.duration_s}
           stretches={stretches}
           onPick={pickStretch}
-          playhead={time}
+          playhead={away ? null : time}
           activeKey={activeKeys.length === 1 ? activeKeys[0] : null}
         />
         <WatchMapLegend />
@@ -288,6 +321,33 @@ function Results({ analysis }: { analysis: Analysis }) {
               onCompleted={(v) => toggleCompleted(current.id, v)}
               continuous={continuous}
               onContinuous={setContinuous}
+            />
+          )}
+          {away && (
+            <div className="now">
+              <p className="course__from">From another video: {away.video_title}</p>
+              <h2 className="now__title">{away.title || `From ${clock(away.start_s)}`}</h2>
+              <p className="muted">
+                {clock(away.start_s)}–{clock(away.end_s)}. Playing here for this idea; not part of this video.
+              </p>
+              <div className="now__controls">
+                {ideaSeg && (
+                  <button type="button" className="button-quiet" onClick={() => play(ideaSeg)}>
+                    Back to “{ideaSeg.title}”
+                  </button>
+                )}
+                <a className="button-quiet" {...linkProps(`/v/${away.analysis_id}`)}>
+                  Open that video's page
+                </a>
+              </div>
+            </div>
+          )}
+          {ideaSeg && (
+            <MoreOnThisIdea
+              analysisId={analysis.id}
+              sectionIds={ideaSeg.section_ids}
+              title={ideaSeg.title}
+              onPlay={playIdea}
             />
           )}
         </div>

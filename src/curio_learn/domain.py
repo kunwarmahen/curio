@@ -698,3 +698,74 @@ class CoursePractice(BaseModel):
     stale: bool = False  # the course playlist changed since they were written
     questions: int = 0
     cards: int = 0
+
+
+# ------------------------------------------------------------ more on this idea
+
+
+class IdeaMatch(BaseModel):
+    """A section of an analyzed video that teaches the same idea as the part watched."""
+
+    analysis_id: str
+    video_id: str
+    section_id: str
+    title: str
+    what_you_learn: str = ""
+    start_s: float
+    end_s: float
+    similarity: float  # cosine of section embeddings (0-1), or a keyword score scaled to 0-1
+    close: bool = False  # a close match: much the same idea
+
+
+class IdeaSource(BaseModel):
+    """A video in the library with sections on the idea, best first."""
+
+    analysis_id: str
+    video_id: str
+    title: str
+    channel: str = ""
+    courses: list[str] = Field(default_factory=list)  # titles of the courses it is part of
+    matches: list[IdeaMatch]
+
+
+class RelatedIdeas(BaseModel):
+    """More on the idea of a part: other sections of its own video, and other videos."""
+
+    analysis_id: str
+    section_ids: list[str]
+    idea: str  # the part's title
+    concepts: list[str] = Field(default_factory=list)
+    here: list[IdeaMatch] = Field(default_factory=list)  # elsewhere in the same video
+    elsewhere: list[IdeaSource] = Field(default_factory=list)
+    search: Literal["semantic", "keyword"] = "keyword"
+    videos_searched: int = 0
+    youtube_query: str = ""  # suggested words for finding more on YouTube
+
+
+class IdeaTurn(BaseModel):
+    """An earlier question and answer about the idea, for follow-ups."""
+
+    question: str
+    answer: str
+
+
+class IdeaSourceRef(BaseModel):
+    """A video an explanation read from; citations name it by `position`."""
+
+    position: int  # 1 is the video of the part watched
+    analysis_id: str
+    video_id: str
+    title: str
+
+
+class IdeaAnswer(BaseModel):
+    """An explanation of the idea from the part and the library's other sections on it."""
+
+    question: str
+    parts: list[AnswerPart] = Field(default_factory=list)
+    covered: bool = True  # False when the sources don't address the question
+    outside_knowledge: str = ""
+    sources: list[IdeaSourceRef] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    llm: LLMInfo | None = None
+    elapsed_s: float = 0.0

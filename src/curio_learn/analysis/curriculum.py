@@ -421,16 +421,18 @@ def rank_found(
     library: Sequence[str],
     model: str,
     retries: int = 2,
+    system: str = prompts.CURRICULUM_FIND_SYSTEM,
 ) -> list[tuple[int, str]]:
     """Which of `found` (one description per YouTube result) are worth adding for `goal`,
     best first, each with a reason: indexes into `found`. `library` is what the learner
-    already has, so a copy of it isn't suggested again."""
+    already has, so a copy of it isn't suggested again. `system` says what the results are
+    for: a curriculum's courses (the default), or videos on one idea."""
     short = {f"r{i}": i - 1 for i in range(1, len(found) + 1)}
     out = generate_structured(
         provider,
         FoundOut,
         model=model,
-        system=prompts.CURRICULUM_FIND_SYSTEM,
+        system=system,
         user=prompts.curriculum_find_user(
             goal=goal,
             found="\n".join(f"[r{i}] {d}" for i, d in enumerate(found, 1)),

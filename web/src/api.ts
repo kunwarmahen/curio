@@ -539,6 +539,55 @@ export interface CourseSectionChoice {
   goal_fit: GoalFit
 }
 
+/** A section of an analyzed video that teaches the same idea as the part watched. */
+export interface IdeaMatch {
+  analysis_id: string
+  video_id: string
+  section_id: string
+  title: string
+  what_you_learn: string
+  start_s: number
+  end_s: number
+  similarity: number
+  close: boolean
+}
+
+export interface IdeaSource {
+  analysis_id: string
+  video_id: string
+  title: string
+  channel: string
+  courses: string[]
+  matches: IdeaMatch[]
+}
+
+export interface RelatedIdeas {
+  analysis_id: string
+  section_ids: string[]
+  idea: string
+  concepts: string[]
+  here: IdeaMatch[]
+  elsewhere: IdeaSource[]
+  search: 'semantic' | 'keyword'
+  videos_searched: number
+  youtube_query: string
+}
+
+export interface IdeaTurn {
+  question: string
+  answer: string
+}
+
+export interface IdeaAnswer {
+  question: string
+  parts: AnswerPart[]
+  covered: boolean
+  outside_knowledge: string
+  sources: { position: number; analysis_id: string; video_id: string; title: string }[]
+  warnings: string[]
+  elapsed_s: number
+}
+
 export class ApiError extends Error {
   code: string
   constructor(code: string, message: string) {
@@ -621,6 +670,17 @@ export const api = {
     }),
   clearConversation: (analysisId: string) =>
     request<{ deleted: number }>(`/analyses/${encodeURIComponent(analysisId)}/questions`, { method: 'DELETE' }),
+  relatedIdeas: (analysisId: string, sectionIds: string[]) =>
+    request<RelatedIdeas>(
+      `/analyses/${encodeURIComponent(analysisId)}/ideas?sections=${encodeURIComponent(sectionIds.join(','))}`,
+    ),
+  explainIdea: (analysisId: string, sectionIds: string[], question = '', history: IdeaTurn[] = []) =>
+    request<IdeaAnswer>(`/analyses/${encodeURIComponent(analysisId)}/ideas/explain`, {
+      method: 'POST',
+      body: JSON.stringify({ section_ids: sectionIds, question, history }),
+    }),
+  findIdeaVideos: (topic: string) =>
+    request<CurriculumCandidate[]>('/ideas/find', { method: 'POST', body: JSON.stringify({ topic }) }),
   recent: (limit = 12) => request<RecentVideo[]>(`/videos/recent?limit=${limit}`),
   studyList: (analysisId: string) => request<StudySet[]>(`/analyses/${encodeURIComponent(analysisId)}/study`),
   writeStudy: (analysisId: string, scope: NotesScope, force = false) =>

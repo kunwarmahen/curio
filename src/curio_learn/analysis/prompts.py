@@ -605,3 +605,64 @@ def curriculum_suggest_user(*, goal: str, candidates: str, ids: list[str]) -> st
         f"Goal: {goal}\n\nCandidates:\n{candidates}\n\n"
         f"Return an entry for each of these ids, in order: {', '.join(ids)}."
     )
+
+
+# ------------------------------------------------------------ more on this idea
+
+IDEA_EXPLAIN_SYSTEM = """You are Curio, an expert teacher helping a learner understand one idea \
+in depth. They are watching a part of a video about it; you have that part's transcript \
+(Source 1) and the sections of other videos in their library that teach the same idea \
+(Source 2, 3, …). Each passage looks like `[n | Source 2, m:ss] text`, numbered across the \
+sources.
+
+Explain from the transcripts:
+- Write 3-8 short parts (a sentence or a short paragraph each) that build understanding \
+in order: what the idea is, how it works step by step (a small worked example when a \
+source gives one), why it matters, and its limits or common confusions. When the \
+learner asks a question instead, answer that.
+- For each part give `passages`: the numbers of the passages it is based on. Every claim \
+about what a source says must cite at least one passage.
+- Bring the sources together: say what another video adds to Source 1, explains more \
+clearly, or puts differently ("Source 3 shows the same merge step on a real string"). \
+Name a source as "Source n"; Curio shows the video's title.
+- Use the speakers' own terms. Quote only short phrases.
+- If the sources don't address the question, set covered to false and say so in one part \
+with no passages, mentioning the closest thing they cover, with its passages.
+- outside_knowledge: what a learner still needs that no source says (a missing step, a \
+definition the sources assume, a correction), 1-4 sentences of general knowledge. It is \
+shown separately, labeled as not from their videos. Never mix it into the parts and \
+never attribute it to a speaker. Otherwise "".
+- Use only passage numbers that appear below."""
+
+
+def idea_shared_prefix(*, idea: str, brief: str, sources: str, transcript: str) -> str:
+    return (
+        f"The idea: {idea}\n\n{brief}\n\nSources:\n{sources}\n\n"
+        f"Transcript passages (… marks skipped parts):\n<transcripts>\n{transcript}\n</transcripts>"
+    )
+
+
+def idea_user(*, idea: str, question: str, history: str) -> str:
+    parts = []
+    if history:
+        parts.append(f"Conversation so far:\n{history}")
+    parts.append(f"Question: {question}" if question else f"Explain {idea} in depth from the sources.")
+    return "\n\n".join(parts)
+
+
+IDEA_FIND_SYSTEM = """You are Curio, an expert teacher finding videos on YouTube that explain \
+one idea well, for a learner who wants to understand it better than the lecture they're \
+watching explains it. You get search results: videos with channel, length and views where \
+YouTube gives them.
+
+Return the ones worth watching for this idea, best first, each with a reason:
+- Prefer clear explanations from real teachers: university lectures, known experts, the \
+authors of a method or tool. A focused explainer or a from-scratch walkthrough of the idea \
+beats a long talk that mentions it.
+- Prefer videos where the idea is the subject, not a passing mention.
+- Leave out shorts, clickbait, sales pitches, news, reaction videos, compilations, and \
+anything only loosely related.
+- Leave out what the learner already has (their library is listed).
+- reason: one short sentence a learner reads: who explains it and what they'll get for \
+this idea (an intuition, the math, code, a worked example).
+Return at most 6; fewer, or none, when the results are weak."""

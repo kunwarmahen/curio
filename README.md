@@ -10,7 +10,8 @@ time for *your* goal: what each one teaches, why it's worth watching, and what y
 can safely skip. Click a part and the original video plays from that moment.
 
 Curio also writes study notes, answers questions about the video with timestamps,
-quizzes you, and keeps flashcards for review. Give it a whole YouTube playlist and it
+quizzes you, and keeps flashcards for review. To go deeper on one idea, it finds where
+else your videos teach it, explains it from all of them, and looks for more on YouTube. Give it a whole YouTube playlist and it
 does the same across every lecture of a course, leaving out what one lecture repeats
 from another.
 
@@ -140,6 +141,31 @@ Below the player:
 - **Safe to skip**: what was left out, and why (intros, housekeeping, sponsor reads,
   repeats).
 - **How it was scored**: every part's ratings and each adjustment, with its reason.
+
+### More on this idea
+
+Under the part playing, **More on this idea** helps you go deeper on what it teaches
+(say, byte pair encoding in Stanford's CS336):
+
+- **In your other videos**: sections of every video you've analyzed that teach the
+  same idea, best first, with the courses they belong to ("Let's build the GPT
+  Tokenizer: Byte Pair Encoding (BPE) Algorithm Walkthrough", a **close match**).
+  **Also in this video** lists the video's other parts on it. Click one to play it
+  right there; a part of another video says so, with a way back. Curio matches by
+  meaning (with `nomic-embed-text`; by shared words without it). The first search
+  takes a few seconds; after that it's instant. No model is used.
+- **Explain it with my videos**: Curio reads the part and the matching sections of up
+  to five other videos and explains the idea step by step: what it is, how it works,
+  why it matters and its limits, saying what each video adds. Every point links to the
+  moment it comes from; anything from general knowledge is marked **Not from your
+  videos**. Then ask follow-up questions about the idea. About half a minute with a
+  local model; the first explanation is kept.
+- **Find more on YouTube**: one search for videos that explain the idea (edit the
+  words first if you like), ranked with a reason each. **Analyze now** or **Queue for
+  tonight** adds one with the goal "Understand <the idea>". It counts toward the same
+  10 searches a day as finding courses, and results are kept for a week.
+
+It works the same on a course page, for the course part playing.
 
 ## Flashcard review
 

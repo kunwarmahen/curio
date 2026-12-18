@@ -296,6 +296,20 @@ class FakeLLM:
                     "outside_knowledge": "",
                 }
             )
+        if name == "IdeaAnswerOut":
+            import re
+
+            shown = [int(n) for n in re.findall(r"^\[(\d+) \| Source", shared_prefix, re.M)]
+            return json.dumps(
+                {
+                    "parts": [
+                        {"text": "Source 1 explains idea0 and word4.", "passages": [shown[0], 99999]},
+                        {"text": "Source 2 shows it again.", "passages": [shown[-1]]},
+                    ],
+                    "covered": True,
+                    "outside_knowledge": "A definition the sources assume.",
+                }
+            )
         if name == "AnswerOut":
             import re
 

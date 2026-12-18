@@ -60,7 +60,7 @@ curio/
 │   │   ├── url.py            YouTube URL → 11-char video id
 │   │   ├── metadata.py       MetadataProvider protocol + yt-dlp impl (no download)
 │   │   ├── playlist.py       YouTube playlists (courses) via yt-dlp, flat; lecture order
-│   │   ├── search.py         SearchProvider protocol + yt-dlp search (playlists, long videos)
+│   │   ├── search.py         SearchProvider protocol + yt-dlp search (playlists, long videos, any video)
 │   │   └── transcripts.py    TranscriptProvider protocol + youtube-transcript-api impl
 │   ├── processing/
 │   │   └── normalize.py      cue cleanup, de-overlap, merge into timestamped blocks
@@ -86,6 +86,7 @@ curio/
 │   │   ├── study.py          quizzes and flashcards, spaced-repetition schedule
 │   │   ├── course.py         course playlist across lectures: repeats, goal fit, checklist
 │   │   ├── course_ask.py     Ask the course: search across lectures, cited answers
+│   │   ├── idea.py           More on this idea: matching sections across the library, explaining an idea from them
 │   │   ├── curriculum.py     curricula: needs across sources, ordering, suggesting sources and a fuller goal
 │   │   └── pipeline.py       orchestrates the steps, reports progress, saves step checkpoints
 │   ├── storage/
@@ -203,6 +204,9 @@ invent a timestamp: code converts the numbers to the original cue times.
 | `POST` | `/analyses/{id}/questions` | `{question}` → `Answer` (synchronous, seconds) |
 | `GET`  | `/analyses/{id}/questions` | the conversation, oldest first |
 | `DELETE` | `/analyses/{id}/questions` | clear the conversation → `{deleted}` |
+| `GET`  | `/analyses/{id}/ideas?sections=S01,S02` | `RelatedIdeas`: sections of the library on the idea of these sections (a part): `here` (its own video), `elsewhere` (other videos, grouped, with their course titles), `search` (`semantic`/`keyword`), `youtube_query`; no model call |
+| `POST` | `/analyses/{id}/ideas/explain` | `{section_ids, question?, history?: [{question, answer}]}` → `IdeaAnswer` (synchronous, about 30 s with a local model): the idea explained from the part and up to 5 other videos; citations carry `video_id`, `analysis_id` and the source's position in `lecture`. The first explanation is saved; follow-ups aren't |
+| `POST` | `/ideas/find` | `{topic}` → `CurriculumCandidate[]` (`youtube_video`): one YouTube search for videos of any length on the idea, one model call; shares the daily cap and the week-long reuse with `/curricula/find` |
 | `GET`  | `/notes/{id}/markdown` | the notes as a Markdown download, with timestamp links into the video |
 | `POST` | `/analyses/{id}/study` | `{scope, segment_ids?, force?}` → `202 {study_id, status}`; a quiz and flashcards, in the background like notes |
 | `GET`  | `/analyses/{id}/study` | `[StudySet]`, newest first |
@@ -972,7 +976,62 @@ of several lectures in a row. Watched parts are stored per course by
 errors 101 and 150 (embedding turned off by the owner) show a link to that moment on
 YouTube instead.
 
-## 14. Phase 1 MVP milestone
+## 14. More on this idea (`analysis/idea.py`)
+
+Under the player, on a video's page and a course's, a fold for the part playing (the
+last one played while something else plays): where else the library teaches its idea,
+an explanation drawn from all of it, and a YouTube search for more.
+
+**Matching.** Every section of the newest finished analysis of every video is one text:
+title, summary and concepts (key concepts and the ones the evaluation says it
+introduces). Intros, sponsor reads, housekeeping and outros never match. With an
+embedder (`nomic-embed-text`), each text is embedded once as a document and saved in
+`phrase_vectors` under `sha256("section:" + text)`; a new section is embedded the first
+time a search needs it (the whole 73-video library, 1,248 sections: 5.7 s; after that
+0.1 s). A candidate's similarity to a part is its cosine to the mean of the part's
+section vectors, or to one of the part's sections when that alone reaches 0.86, so
+a part spanning two topics still finds each. Matches start at 0.80, close matches at
+0.86. Measured on that library: the same idea in another course scores 0.85–0.97 (BPE
+in CS336 Lecture 1 against Karpathy's tokenizer video: 0.966), loosely related sections
+0.80–0.85, and a topic nothing else covers (HNSW) tops out at 0.78. Scoring each
+candidate by its best section alone let a lecture summary elsewhere in (0.83 against
+CS336's "BPE Optimization and Summary") that the mean scores 0.79.
+
+Without an embedder, BM25 over the same texts: a section matches at 35% of the best
+score (rougher; the page says so). Results: up to 4 sections of the part's own video,
+and up to 8 other videos, 3 sections each, best first, with the titles of the courses
+(not curricula) each video belongs to. Analyses are cached in memory as section texts
+by id; a finished analysis doesn't change.
+
+**Explaining.** Sources: the part's sections plus its own video's 2 best matches
+(Source 1), then each of the 5 best other videos' 2 best matches (Source 2…), as
+transcript blocks numbered across sources, `[n | Source 2, m:ss] text`. Sources are
+read whole while they fit (Claude: 100k tokens; Ollama: `num_ctx` minus room for the
+prompt and answer); Source 1 always, cut at the budget if it must be. One model call
+(`IDEA_EXPLAIN_SYSTEM`, the "ask" model) explains in order (what it is, how it works,
+why it matters, limits) and says what each source adds; code maps each cited passage
+to the start of its best-matching sentence, as Ask does, and drops citations of
+passages not shown. General knowledge goes in `outside_knowledge`, shown apart as "Not
+from your videos". The first explanation is saved as a setting keyed by the part, the
+matches read, the model and `IDEA_VERSION`; follow-up questions send the last 4 turns
+and aren't saved. On the live library's BPE part: 32 s with qwen3.8-64k, 7 parts citing
+CS336, Karpathy's tokenizer video and State of GPT; the cited moments checked against
+the transcripts say what the parts claim.
+
+**Finding on YouTube.** One search, `"<topic> explained"`, YouTube's "videos" filter
+(any length), 20 results; shorter than 3 minutes, longer than 4 hours, or already in
+the library are dropped; `rank_found` with `IDEA_FIND_SYSTEM` keeps up to 6 with a
+reason. The topic defaults to the part's first concept and can be edited. It counts
+against `CURIO_YOUTUBE_SEARCHES_PER_DAY` with course finding, and a topic's results are
+reused for `CURIO_YOUTUBE_SEARCH_CACHE_DAYS`. **Analyze now** / **Queue for tonight**
+submit the video with the default profile and the goal "Understand <topic>".
+
+**Playing.** A match or citation in the part's own video (or, on a course page, in a
+lecture of the course) plays as usual. Another video plays in the same player, marked
+"From another video" / "Outside this course", with a way back to the part and a link
+to that video's page; the watch map's playhead hides meanwhile.
+
+## 15. Phase 1 MVP milestone
 
 **Done when:** pasting the test lecture (`e_m99aR7_3Q`, 80 min) produces a
 validated playlist of about 15–30 minutes in which every segment has an accurate

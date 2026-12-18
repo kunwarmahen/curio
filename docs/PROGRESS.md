@@ -1269,7 +1269,33 @@ ReAct left and nothing said why.
   path.
 - 8 new tests.
 
+### More on this idea (2026-12-17)
+- Under the player, on video and course pages: **More on this idea** for the part
+  playing. Other sections of the library on the same idea (embeddings of each section's
+  title, summary and concepts; no model call), an explanation from the part plus up to 5
+  other videos with cited moments (one model call), and a YouTube search for videos of
+  any length on the idea (one search, one model call, under the shared daily cap).
+  Design and numbers in ARCHITECTURE §14.
+- Calibrated on a copy of the live database (73 videos, 1,248 sections, nomic-embed-text):
+  the same idea elsewhere scores 0.85–0.97, loose relations 0.80–0.85, unrelated tops
+  out at 0.78, so matches start at 0.80. The best single section alone let a "lecture
+  summary" in for CS336's three-section BPE part; the mean of the part's sections, with
+  a single section counting only when it is a close match (0.86), keeps it out.
+- CS336 Lecture 1's BPE part: Karpathy's tokenizer video (BPE walkthrough 0.966, merging
+  pairs, token encoding), State of GPT's tokenization section, and "Let's build GPT"'s
+  tokenization strategies; CS336's "Pillar 1: Basics" in the same lecture. The
+  explanation (32 s, qwen3.8-64k) cites all of them; the claims checked at their
+  moments (Karpathy's (101, 32) pair occurring 20 times, the 4-token-vocabulary
+  example) match the transcripts. "Find videos" for "Byte Pair Encoding": Hugging Face,
+  Sebastian Raschka, Luis Serrano, Vizuara and two more, with reasons.
+- Checked in a browser at desktop and phone widths: the fold, matches, explanation with
+  source links, follow-up box, YouTube results with Analyze now / Queue for tonight, a
+  match of another video playing in the player with a way back, and the course page.
+- 8 new tests.
+
 ### Known gaps / next steps
+- More on this idea matches the newest analysis of each video only; a video analyzed
+  for two goals contributes one set of sections.
 - The live "Build AI agents" curriculum still has its short goal; a fuller one is the
   learner's choice (its 1-hour playlist has no ReAct until then).
 - Found courses are judged by titles, channels and lecture lists only: a good small

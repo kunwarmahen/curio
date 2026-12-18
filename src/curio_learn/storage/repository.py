@@ -260,6 +260,16 @@ class Repository:
         with self.session() as db:
             return list(db.scalars(select(AnalysisRow.id).where(AnalysisRow.status == AnalysisStatus.DONE.value)).all())
 
+    def library_analyses(self) -> dict[str, str]:
+        """The newest finished analysis of each video: {video id: analysis id}."""
+        with self.session() as db:
+            stmt = (
+                select(AnalysisRow.id, AnalysisRow.video_id)
+                .where(AnalysisRow.status == AnalysisStatus.DONE.value)
+                .order_by(AnalysisRow.created_at)
+            )
+            return {r.video_id: r.id for r in db.execute(stmt)}
+
     def queued_ids(self) -> list[str]:
         """Queued analyses, oldest first."""
         with self.session() as db:

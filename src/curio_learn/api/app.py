@@ -32,10 +32,13 @@ from curio_learn.domain import (
     CurriculumCandidate,
     CurriculumSource,
     FlashcardDeck,
+    IdeaAnswer,
+    IdeaTurn,
     LearningNotes,
     LearningPreferences,
     NotesScope,
     QuizAttempt,
+    RelatedIdeas,
     StudySet,
     VideoAnalysis,
 )
@@ -74,6 +77,16 @@ class NotesRequest(BaseModel):
 
 class AskRequest(BaseModel):
     question: str
+
+
+class ExplainIdeaRequest(BaseModel):
+    section_ids: list[str]
+    question: str = ""  # empty: explain the idea
+    history: list[IdeaTurn] = []  # earlier turns about the idea, for a follow-up
+
+
+class FindIdeaRequest(BaseModel):
+    topic: str
 
 
 class StudyAccepted(BaseModel):
@@ -697,6 +710,27 @@ def create_app(service: CurioService | None = None) -> FastAPI:
             raise HTTPException(404, {"code": "not_found", "message": "Unknown analysis id"}) from None
         finally:
             request.app.state.queue.touch()
+
+    @app.get("/api/v1/analyses/{analysis_id}/ideas", response_model=RelatedIdeas)
+    def related_ideas(analysis_id: str, sections: str, request: Request):
+        """More on the idea of a part: `sections` is its section ids, comma-separated."""
+        try:
+            return svc(request).related_ideas(analysis_id, [x for x in sections.split(",") if x])
+        except KeyError:
+            raise HTTPException(404, {"code": "not_found", "message": "Unknown analysis id"}) from None
+
+    @app.post("/api/v1/analyses/{analysis_id}/ideas/explain", response_model=IdeaAnswer)
+    def explain_idea(analysis_id: str, body: ExplainIdeaRequest, request: Request):
+        try:
+            return svc(request).explain_idea(analysis_id, body.section_ids, body.question, body.history)
+        except KeyError:
+            raise HTTPException(404, {"code": "not_found", "message": "Unknown analysis id"}) from None
+        finally:
+            request.app.state.queue.touch()
+
+    @app.post("/api/v1/ideas/find", response_model=list[CurriculumCandidate])
+    def find_idea_videos(body: FindIdeaRequest, request: Request):
+        return svc(request).find_idea_videos(body.topic)
 
     @app.get("/api/v1/analyses/{analysis_id}/questions", response_model=list[Answer])
     def conversation(analysis_id: str, request: Request):
